@@ -1,0 +1,5 @@
+Mã lệnh,Xe,Loại bảo trì,Ngày dự kiến,Chi phí công,Chi phí phụ tùng,Trạng thái,Ghi chú
+BT26010001,51C-123.45,Bảo dưỡng định kỳ,2026-01-20,500000,1500000,completed,Thay nhớt định kỳ
+BT26010002,51C-234.56,Sửa chữa đột xuất,2026-01-25,1000000,3000000,completed,Thay phanh
+BT26020001,51C-345.67,Bảo dưỡng cấp 2,2026-02-10,800000,2000000,scheduled,Lịch bảo dưỡng
+BT26020002,51C-456.78,Kiểm tra tổng quát,2026-02-15,300000,0,scheduled,Kiểm tra trước chạy

@@ -1,0 +1,5 @@
+Mã xe,Biển số,Loại xe,Hãng xe,Model,Năm SX,Tải trọng (tấn),Dung tích (m³),Loại nhiên liệu,Trạng thái,Ghi chú
+XE00001,51C-123.45,Xe tải thùng,Hino,FC9J,2022,8,45,Diesel,active,Xe mới
+XE00002,51C-234.56,Xe container,Isuzu,FVR,2021,15,60,Diesel,active,
+XE00003,51C-345.67,Xe đông lạnh,Hyundai,HD120,2023,5,25,Diesel,active,Chuyên vận chuyển thực phẩm
+XE00004,51C-456.78,Xe tải nhỏ,Hino,300,2020,3.5,20,Diesel,maintenance,Đang sửa chữa

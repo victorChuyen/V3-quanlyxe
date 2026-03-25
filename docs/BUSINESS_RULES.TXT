@@ -1,0 +1,91 @@
+# QUY TẮC NGHIỆP VỤ - SAVACO LOGISTICS
+
+## 1. Status Machine (Máy Trạng Thái)
+
+### 1.1 Chuyến Đi (Trips)
+
+```
+draft ──→ confirmed ──→ dispatched ──→ in_progress ──→ completed ──→ closed
+  │          │              │              │
+  └──→ cancelled      cancelled      cancelled
+```
+
+| Từ | Sang | Cho phép? | Ghi chú |
+|----|------|-----------|---------|
+| draft → confirmed | ✅ | Xác nhận đơn |
+| confirmed → dispatched | ✅ | Điều phối xe |
+| dispatched → in_progress | ✅ | Xe đã xuất phát |
+| in_progress → completed | ✅ | Giao hàng xong |
+| completed → closed | ✅ | Khóa sổ tài chính |
+| * → cancelled | ✅ | Hủy (trừ completed/closed) |
+| completed → draft | ❌ | CHẶN: Không quay ngược |
+| closed → * | ❌ | CHẶN: Terminal state |
+| cancelled → * | ❌ | CHẶN: Terminal state |
+
+### 1.2 Chi Phí (Expenses)
+- `draft → confirmed` ✅
+- `draft → cancelled` ✅
+- `confirmed → *` ❌ (CHẶN)
+
+### 1.3 Bảo Dưỡng
+- `scheduled → in_progress → completed` ✅
+- `scheduled/in_progress → cancelled` ✅
+
+---
+
+## 2. Validation Rules
+
+### 2.1 Ngày Tháng
+| Rule | Ví dụ PASS | Ví dụ FAIL |
+|------|-----------|-----------|
+| end_date >= start_date | 2026-02-15 >= 2026-02-10 | 2026-02-05 < 2026-02-10 |
+| actual_arrival >= actual_departure | 14:30 >= 08:00 | 07:00 < 08:00 |
+| Không quá 5 năm tương lai | 2030-01-01 | 2035-01-01 |
+
+### 2.2 Số Liệu
+| Rule | Ví dụ PASS | Ví dụ FAIL |
+|------|-----------|-----------|
+| amount >= 0 | 500000 | -100000 |
+| cargo_weight > 0 | 5.5 tấn | -2 tấn |
+| year: 1990..2027 | 2020 | 1980, 2030 |
+
+### 2.3 Odometer
+| Rule | PASS | FAIL |
+|------|------|------|
+| odo_end >= odo_start | 125000 >= 124500 | 124000 < 124500 |
+
+---
+
+## 3. Conflict Check (Chống Trùng Lịch)
+
+| Rule | Mô tả |
+|------|-------|
+| Xe không overlap | Xe 51A-123.45 đã có chuyến 10/2 → 12/2. Không thể gán chuyến mới 11/2 → 13/2 |
+| Tài xế không overlap | Tài xế Nguyễn Văn A đang chạy chuyến. Không thể gán chuyến mới |
+
+### Allowed statuses for conflict: `confirmed`, `dispatched`, `in_progress`
+
+---
+
+## 4. Financial Lock (Khóa Sổ)
+
+| Rule | Mô tả |
+|------|-------|
+| Trip `closed` → Không sửa | Doanh thu, chi phí đã khóa sổ |
+| Expense `confirmed` → Không sửa/xóa | Chi phí đã xác nhận |
+| Allocation tổng ≤ 100% | Phân bổ chi phí không vượt tổng |
+
+---
+
+## 5. Code Format (VN Prefix)
+
+| Entity | Format | Ví dụ |
+|--------|--------|-------|
+| Xe | XE + 5 digits | XE00012 |
+| Tài xế | TX + 5 digits | TX00034 |
+| Khách hàng | KH + 5 digits | KH00120 |
+| Tuyến đường | TD + 5 digits | TD00008 |
+| Chuyến đi | CD + YYMM + 4 digits | CD26020001 |
+| Doanh thu | DT + YYMM + 4 digits | DT26020001 |
+| Chi phí | CP + YYMM + 4 digits | CP26020001 |
+| Bảo dưỡng | BT + YYMM + 4 digits | BT26020001 |

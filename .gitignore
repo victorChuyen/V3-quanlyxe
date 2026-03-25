@@ -1,0 +1,30 @@
+# Build Output
+release/
+out/
+dist/
+dist-electron/
+dist-ssr/
+
+# Local Dev
+*.local
+*.sqlite
+*.tmp
+*.log
+logs/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+node_modules

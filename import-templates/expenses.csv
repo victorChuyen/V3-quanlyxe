@@ -1,0 +1,6 @@
+Mã chi phí,Ngày chi,Loại chi phí,Chuyến,Xe,Mô tả,Số tiền,Trạng thái,Ghi chú
+CP26010001,2026-01-05,FUEL,CD26010001,,Đổ dầu chuyến HN,2500000,confirmed,Xăng dầu
+CP26010002,2026-01-05,TOLL,CD26010001,,Phí cao tốc Bắc Nam,800000,confirmed,BOT
+CP26010003,2026-01-10,FUEL,CD26010002,,Đổ dầu chuyến ĐN,1200000,confirmed,
+CP26010004,2026-01-15,LOADING,CD26010003,,Bốc xếp Cần Thơ,300000,confirmed,Tiền công bốc xếp
+CP26020001,2026-02-01,FUEL,CD26020001,,Đổ dầu,500000,draft,Dự kiến

@@ -1,0 +1,6 @@
+Mã tuyến,Tên tuyến,Điểm đi,Điểm đến,Khoảng cách (km),Thời gian (giờ),Phí cầu đường,Cước chuẩn,Ghi chú
+TD00001,HCM - Hà Nội,TP.HCM,Hà Nội,1730,36,800000,25000000,Tuyến Bắc Nam
+TD00002,HCM - Đà Nẵng,TP.HCM,Đà Nẵng,850,18,400000,12000000,Tuyến miền Trung
+TD00003,HCM - Cần Thơ,TP.HCM,Cần Thơ,170,4,100000,3000000,Tuyến miền Tây
+TD00004,HCM - Vũng Tàu,TP.HCM,Vũng Tàu,120,2.5,80000,2000000,Tuyến ngắn
+TD00005,HCM - Bình Dương,TP.HCM,Bình Dương,30,1,30000,800000,Nội vùng

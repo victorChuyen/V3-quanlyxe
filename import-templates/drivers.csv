@@ -1,0 +1,5 @@
+Mã tài xế,Họ tên,Email,Điện thoại,CMND/CCCD,Số GPLX,Hạng GPLX,Ngày hết hạn GPLX,Địa chỉ,Trạng thái,Ghi chú
+TX00001,Nguyễn Văn An,an.nguyen@email.com,0909123456,079090012345,B2-123456,C,2028-12-31,123 Nguyễn Huệ Q1 HCM,active,Tài xế chính
+TX00002,Trần Văn Bình,binh.tran@email.com,0909234567,079090023456,FC-234567,FC,2029-06-30,456 Lê Lợi Q3 HCM,active,Chạy container
+TX00003,Lê Thị Cúc,cuc.le@email.com,0909345678,079090034567,C-345678,C,2027-03-15,789 Trần Hưng Đạo Q5 HCM,on_leave,Nghỉ thai sản
+TX00004,Phạm Văn Dũng,dung.pham@email.com,0909456789,079090045678,D-456789,D,2030-09-20,321 Võ Văn Tần Q3 HCM,active,
