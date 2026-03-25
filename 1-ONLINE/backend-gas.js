@@ -1,15 +1,39 @@
+/**
+ * FleetPro V3 Online Backend (Google Apps Script)
+ * Pattern tham chiếu từ Coach.io.vn nhưng đã tối ưu cho nghiệp vụ vận tải.
+ *
+ * Deploy Web App:
+ * - Execute as: Me
+ * - Access: Anyone (hoặc theo policy nội bộ)
+ */
+
+var TRANSPORT_APP_NAME = 'FleetPro V3 Online';
+
+// MVP_MAP: xác định mục tiêu web app và đối tượng phục vụ (để tránh lệch scope)
+var MVP_MAP = {
+	goal: 'Số hoá vận tải cho doanh nghiệp nhỏ-vừa bằng Google Sheets + Web App, thao tác đơn giản cho người không rành công nghệ',
+	target_users: [
+		'Chủ doanh nghiệp vận tải',
+		'Điều phối/dispatch',
+		'Kế toán vận tải',
+		'Quản lý đội xe'
+	],
+	mvp_modules: ['tenants', 'vehicles', 'drivers', 'customers', 'routes', 'trips', 'expenses', 'maintenance', 'auditlog'],
+	non_goal: ['Không làm CRM/marketing automation phức tạp', 'Không làm tính năng SaaS giáo dục của Coach']
+};
+
 var RESOURCE_MAP = {
 	tenants: { sheet: 'Tenants', keyColumn: 'tenant_id', tier: 'bridge', requiresTenant: false },
 	featureflags: { sheet: 'FeatureFlags', keyColumn: 'flag_key', tier: 'bridge', requiresTenant: false },
 	planlimits: { sheet: 'PlanLimits', keyColumn: 'plan_code', tier: 'bridge', requiresTenant: false },
 	auditlog: { sheet: 'AuditLog', keyColumn: 'record_id', tier: 'bridge', requiresTenant: false },
-	vehicles: { sheet: 'vehicles', keyColumn: 'Mã xe', tier: 'row', requiresTenant: true },
-	drivers: { sheet: 'drivers', keyColumn: 'Mã tài xế', tier: 'row', requiresTenant: true },
-	customers: { sheet: 'customers', keyColumn: 'Mã KH', tier: 'row', requiresTenant: true },
-	routes: { sheet: 'routes', keyColumn: 'Mã tuyến', tier: 'row', requiresTenant: true },
-	trips: { sheet: 'trips', keyColumn: 'Mã chuyến', tier: 'silo', requiresTenant: true },
-	expenses: { sheet: 'expenses', keyColumn: 'Mã chi phí', tier: 'silo', requiresTenant: true },
-	maintenance: { sheet: 'maintenance', keyColumn: 'Mã lệnh', tier: 'silo', requiresTenant: true }
+	vehicles: { sheet: 'Danh Muc Xe', keyColumn: 'Mã xe', tier: 'row', requiresTenant: true },
+	drivers: { sheet: 'Tai Xe', keyColumn: 'Mã tài xế', tier: 'row', requiresTenant: true },
+	customers: { sheet: 'Khach Hang', keyColumn: 'Mã KH', tier: 'row', requiresTenant: true },
+	routes: { sheet: 'Tuyen Duong', keyColumn: 'Mã tuyến', tier: 'row', requiresTenant: true },
+	trips: { sheet: 'Chuyen Van Chuyen', keyColumn: 'Mã chuyến', tier: 'silo', requiresTenant: true },
+	expenses: { sheet: 'Chi Phi', keyColumn: 'Mã chi phí', tier: 'silo', requiresTenant: true },
+	maintenance: { sheet: 'Bao Tri', keyColumn: 'Mã lệnh', tier: 'silo', requiresTenant: true }
 };
 
 var LEGACY_LIST_ALIASES = {
@@ -19,6 +43,18 @@ var LEGACY_LIST_ALIASES = {
 	getCustomers: 'customers',
 	getRoutes: 'routes',
 	getExpenses: 'expenses'
+};
+
+// Aliases kiểu Coach để frontend cũ/mới có thể dùng chung.
+var GET_ACTION_ALIASES = {
+	config: 'config',
+	getConfig: 'config',
+	getTrip: 'get',
+	getVehicle: 'get',
+	getDriver: 'get',
+	getCustomer: 'get',
+	getRoute: 'get',
+	getExpense: 'get'
 };
 
 var MUTATION_ROLES = {
@@ -33,10 +69,27 @@ var MUTATION_ROLES = {
 
 var REQUIRED_META_COLUMNS = ['tenant_id', 'record_id', 'created_at', 'updated_at', 'updated_by'];
 
+/**
+ * One-click setup config (sửa theo tenant thực tế trước khi chạy setupTransportCustom)
+ */
+var SETUP_CONFIG = {
+	SPREADSHEET_ID: '1SFXH7xwlMAGxjh-Y5PCglkadgxVVe5xRaEZZeewJv_o',
+	TENANT_ID: 'internal-tenant-1',
+	TENANT_DOMAIN: 'internal.fleetpro.vn',
+	APP_NAME: 'FleetPro V3',
+	PRIMARY_COLOR: '#2563eb',
+	TENANT_STATUS: 'active',
+	ADMIN_TOKEN: 'change_me_admin_token'
+};
+
 function doGet(e) {
 	try {
 		var params = (e && e.parameter) || {};
 		var action = String(params.action || '').trim();
+
+		if (GET_ACTION_ALIASES[action] === 'config') {
+			return jsonOutput(handleTransportConfig(params));
+		}
 
 		if (action === 'tenant-config') {
 			return jsonOutput(handleTenantConfig(params));
@@ -49,6 +102,10 @@ function doGet(e) {
 				params['Chuyến'] = params.tripId;
 			}
 			action = 'list';
+		}
+
+		if (GET_ACTION_ALIASES[action] === 'get') {
+			action = 'get';
 		}
 
 		if (action !== 'list' && action !== 'get') {
@@ -75,6 +132,34 @@ function doGet(e) {
 	} catch (error) {
 		return jsonOutput(errorResult(error.message || 'Unexpected error in doGet'));
 	}
+}
+
+function handleTransportConfig(params) {
+	var context = resolveTenantContext(params, true);
+	if (!context.ok) {
+		return {
+			status: 'error',
+			fallback: context.code === 'tenant_not_found' ? 'not-found' : 'error',
+			message: context.error
+		};
+	}
+
+	return {
+		status: 'ok',
+		app: {
+			name: TRANSPORT_APP_NAME,
+			domain: context.tenant.domain,
+			tenant_id: context.tenant.tenant_id,
+			primary_color: context.tenant.primary_color || '#2563eb'
+		},
+		mvp_map: MVP_MAP,
+		resources: Object.keys(RESOURCE_MAP),
+		endpoints: {
+			tenant_config: '?action=tenant-config&tenant_id=' + encodeURIComponent(context.tenant.tenant_id),
+			list_trips: '?action=list&resource=trips&tenant_id=' + encodeURIComponent(context.tenant.tenant_id),
+			list_vehicles: '?action=list&resource=vehicles&tenant_id=' + encodeURIComponent(context.tenant.tenant_id)
+		}
+	};
 }
 
 function doPost(e) {
@@ -910,4 +995,397 @@ function jsonOutput(data) {
 
 function isoNow() {
 	return new Date().toISOString();
+}
+
+/**
+ * ============================================================
+ * CUSTOM SETUP (RUN FROM APPS SCRIPT DROPDOWN)
+ * ============================================================
+ * 1) Sửa SETUP_CONFIG (SPREADSHEET_ID, TENANT_ID, TENANT_DOMAIN)
+ * 2) Chạy setupTransportCustom()
+ * 3) Chạy printTransportEnv() để copy .env
+ */
+function setupTransportCustom() {
+	var props = PropertiesService.getScriptProperties();
+	var spreadsheetId = asString(SETUP_CONFIG.SPREADSHEET_ID) || asString(props.getProperty('SPREADSHEET_ID'));
+	if (!spreadsheetId) {
+		throw new Error('Thiếu SPREADSHEET_ID. Hãy điền SETUP_CONFIG.SPREADSHEET_ID hoặc chạy setSetupSpreadsheetId("SPREADSHEET_ID_OR_URL") trước.');
+	}
+
+	props.setProperty('SPREADSHEET_ID', spreadsheetId);
+	props.setProperty('DEFAULT_TENANT_ID', SETUP_CONFIG.TENANT_ID);
+	if (SETUP_CONFIG.ADMIN_TOKEN && SETUP_CONFIG.ADMIN_TOKEN !== 'change_me_admin_token') {
+		props.setProperty('ADMIN_TOKEN', SETUP_CONFIG.ADMIN_TOKEN);
+	}
+
+	var ss = SpreadsheetApp.openById(spreadsheetId);
+
+	var tenantId = SETUP_CONFIG.TENANT_ID;
+	var now = isoNow();
+
+	ensureSheetWithHeaders_(ss, 'Tenants', [
+		'tenant_id', 'domain', 'app_name', 'primary_color', 'support_email', 'status', 'spreadsheet_id', 'feature_flags_json', 'plan_code'
+	]);
+	ensureSheetWithSeed_(ss, 'FeatureFlags', ['flag_key', 'flag_value', 'description'], [
+		['trip_close_guard_ratio', '1.2', 'Khoá đóng chuyến nếu chi phí > 120% doanh thu'],
+		['enable_maintenance_alert', 'true', 'Bật cảnh báo bảo trì']
+	]);
+	ensureSheetWithSeed_(ss, 'PlanLimits', ['plan_code', 'metric_key', 'metric_value'], [
+		['default', 'max_vehicles', '500'],
+		['default', 'max_drivers', '1000']
+	]);
+	ensureSheetWithHeaders_(ss, 'AuditLog', ['timestamp', 'tenant_id', 'actor', 'action', 'resource', 'key_value', 'before_json', 'after_json', 'result']);
+
+	// Sheet dữ liệu tối ưu - Tiếng Việt duy nhất (Vietnamese-only infrastructure)
+	ensureSheetWithSeed_(ss, 'Danh Muc Xe', ['tenant_id', 'Mã xe', 'Biển số', 'Loại xe', 'Trạng thái'], [
+		[tenantId, 'XE001', '79C-123.45', 'Tải 8 tấn', 'active'],
+		[tenantId, 'XE002', '79H-456.78', 'Container', 'active'],
+		[tenantId, 'XE003', '79C-888.99', 'Tải 5 tấn', 'inactive']
+	]);
+	ensureSheetWithSeed_(ss, 'Tai Xe', ['tenant_id', 'Mã tài xế', 'Họ tên', 'Điện thoại', 'Trạng thái'], [
+		[tenantId, 'TX001', 'Nguyễn Văn A', '0909000001', 'active'],
+		[tenantId, 'TX002', 'Trần Văn B', '0909000002', 'active'],
+		[tenantId, 'TX003', 'Lê Văn C', '0909000003', 'inactive']
+	]);
+	ensureSheetWithSeed_(ss, 'Khach Hang', ['tenant_id', 'Mã KH', 'Tên khách hàng', 'Điện thoại', 'Trạng thái'], [
+		[tenantId, 'KH001', 'Công ty Xây Dựng Bình Minh', '02583888888', 'active'],
+		[tenantId, 'KH002', 'CTY TM An Phát', '02583777777', 'active'],
+		[tenantId, 'KH003', 'Nhà máy Gạch ABC', '02583666666', 'active']
+	]);
+	ensureSheetWithSeed_(ss, 'Tuyen Duong', ['tenant_id', 'Mã tuyến', 'Tên tuyến', 'Điểm đi', 'Điểm đến'], [
+		[tenantId, 'TD001', 'Nha Trang - TP.HCM', 'Nha Trang', 'TP.HCM'],
+		[tenantId, 'TD002', 'Nha Trang - Đà Nẵng', 'Nha Trang', 'Đà Nẵng'],
+		[tenantId, 'TD003', 'Nha Trang - Buôn Ma Thuột', 'Nha Trang', 'Buôn Ma Thuột']
+	]);
+	ensureSheetWithSeed_(ss, 'Chuyen Van Chuyen', ['tenant_id', 'Mã chuyến', 'Xe', 'Tài xế', 'Tuyến', 'Khách hàng', 'Ngày đi', 'Cước vận chuyển', 'Trạng thái'], [
+		[tenantId, 'CD26030001', 'XE001', 'TX001', 'TD001', 'KH001', '2026-03-20', 18000000, 'Đã xác nhận'],
+		[tenantId, 'CD26030002', 'XE002', 'TX002', 'TD002', 'KH002', '2026-03-21', 26000000, 'Mới'],
+		[tenantId, 'CD26030003', 'XE001', 'TX001', 'TD003', 'KH003', '2026-03-22', 12000000, 'Đã đóng']
+	]);
+	ensureSheetWithSeed_(ss, 'Chi Phi', ['tenant_id', 'Mã chi phí', 'Ngày chi', 'Loại chi phí', 'Chuyến', 'Số tiền', 'Trạng thái'], [
+		[tenantId, 'CP26030001', '2026-03-20', 'FUEL', 'CD26030001', 3500000, 'confirmed'],
+		[tenantId, 'CP26030002', '2026-03-20', 'TOLL', 'CD26030001', 1200000, 'confirmed'],
+		[tenantId, 'CP26030003', '2026-03-22', 'LOADING', 'CD26030003', 900000, 'confirmed']
+	]);
+	ensureSheetWithSeed_(ss, 'Bao Tri', ['tenant_id', 'Mã lệnh', 'Xe', 'Loại bảo trì', 'Ngày dự kiến', 'Trạng thái'], [
+		[tenantId, 'BT26030001', 'XE001', 'Bảo dưỡng định kỳ', '2026-03-28', 'planned'],
+		[tenantId, 'BT26030002', 'XE002', 'Thay lốp', '2026-03-30', 'planned']
+	]);
+
+	// Migration nhẹ cho các sheet cũ thiếu tenant_id
+	ensureTenantColumnAndBackfill_(ss, 'Danh Muc Xe', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Tai Xe', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Khach Hang', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Tuyen Duong', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Chuyen Van Chuyen', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Chi Phi', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'Bao Tri', tenantId);
+
+	upsertTenantRow_(ss, {
+		tenant_id: SETUP_CONFIG.TENANT_ID,
+		domain: SETUP_CONFIG.TENANT_DOMAIN,
+		app_name: SETUP_CONFIG.APP_NAME,
+		primary_color: SETUP_CONFIG.PRIMARY_COLOR,
+		support_email: '',
+		status: SETUP_CONFIG.TENANT_STATUS,
+		spreadsheet_id: spreadsheetId,
+		feature_flags_json: '{}',
+		plan_code: 'default'
+	});
+
+	var envText = printTransportEnv();
+	Logger.log('✅ setupTransportCustom xong. Copy .env:\n' + envText);
+
+	return okResult({
+		message: 'Setup hoàn tất - Tối ưu Việt Nam Only',
+		spreadsheetId: spreadsheetId,
+		tenantId: SETUP_CONFIG.TENANT_ID,
+		createdSheets: ['Tenants', 'FeatureFlags', 'PlanLimits', 'AuditLog', 'Danh Muc Xe', 'Tai Xe', 'Khach Hang', 'Tuyen Duong', 'Chuyen Van Chuyen', 'Chi Phi', 'Bao Tri'],
+		totalSheets: 11,
+		env: envText
+	});
+}
+
+function setSetupSpreadsheetId(spreadsheetIdOrUrl) {
+	var raw = asString(spreadsheetIdOrUrl);
+	if (!raw) {
+		throw new Error('Thiếu tham số spreadsheetIdOrUrl');
+	}
+	var spreadsheetId = raw;
+	if (raw.indexOf('http') === 0) {
+		spreadsheetId = extractSpreadsheetId(raw);
+	}
+	if (!spreadsheetId) {
+		throw new Error('Không parse được Spreadsheet ID từ giá trị truyền vào');
+	}
+	PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', spreadsheetId);
+	return okResult({ message: 'Đã lưu SPREADSHEET_ID', spreadsheetId: spreadsheetId });
+}
+
+function clearTransportSampleData_() {
+	var props = PropertiesService.getScriptProperties();
+	var spreadsheetId = asString(props.getProperty('SPREADSHEET_ID')) || asString(SETUP_CONFIG.SPREADSHEET_ID);
+	if (!spreadsheetId) {
+		throw new Error('Thiếu SPREADSHEET_ID. Chạy STEP_1_Nhap_ID_SHEET trước.');
+	}
+
+	var ss = SpreadsheetApp.openById(spreadsheetId);
+	var targetSheets = [
+		'Danh Muc Xe',
+		'Tai Xe',
+		'Khach Hang',
+		'Tuyen Duong',
+		'Chuyen Van Chuyen',
+		'Chi Phi',
+		'Bao Tri'
+	];
+
+	var cleared = [];
+	for (var i = 0; i < targetSheets.length; i++) {
+		var sheetName = targetSheets[i];
+		var sheet = ss.getSheetByName(sheetName);
+		if (!sheet) {
+			continue;
+		}
+
+		var lastRow = sheet.getLastRow();
+		var lastCol = sheet.getLastColumn();
+		if (lastRow > 1 && lastCol > 0) {
+			sheet.getRange(2, 1, lastRow - 1, lastCol).clearContent();
+			cleared.push(sheetName);
+		}
+	}
+
+	return okResult({
+		message: 'Đã xóa dữ liệu mẫu (giữ header)',
+		spreadsheetId: spreadsheetId,
+		clearedSheets: cleared
+	});
+}
+
+/**
+ * MENU NGOÀI SHEET: tạo nút bấm theo trình tự cho người mới.
+ * Lưu ý: chỉ hiện khi script gắn với Google Sheet.
+ */
+function onOpen() {
+	if (typeof buildFleetProV3SetupMenu_ === 'function') {
+		buildFleetProV3SetupMenu_();
+		// Mở sidebar tự động khi vào Edit mode
+		if (typeof openFleetProV3SetupPanel === 'function') {
+			openFleetProV3SetupPanel();
+		}
+		return;
+	}
+
+	if (typeof buildFleetProSetupMenu_ === 'function') {
+		buildFleetProSetupMenu_();
+		return;
+	}
+
+	try {
+		var ui = SpreadsheetApp.getUi();
+		ui.createMenu('FleetPro Setup')
+			.addItem('Bước 1 - Nhập ID Sheet', 'STEP_1_Nhap_ID_SHEET')
+			.addItem('Bước 2 - Seed Data mẫu', 'STEP_2_Seed_Data_Mau')
+			.addItem('Bước 3 - Xóa all data mẫu', 'STEP_3_Xoa_All_Data_Mau')
+			.addSeparator()
+			.addItem('Chạy ALL IN ONE', 'STEP_4_ALL_IN_ONE')
+			.addSeparator()
+			.addItem('Xem hướng dẫn 3 bước', 'SHOW_HUONG_DAN_3_BUOC')
+			.addToUi();
+	} catch (_err) {
+		// Bỏ qua nếu không phải ngữ cảnh bound-sheet
+	}
+}
+
+/**
+ * BƯỚC 1: nhập Spreadsheet ID/URL bằng popup và lưu Script Properties.
+ */
+function STEP_1_Nhap_ID_SHEET() {
+	var ui = SpreadsheetApp.getUi();
+	var response = ui.prompt(
+		'FleetPro Setup - Bước 1',
+		'Dán Spreadsheet ID hoặc full URL Google Sheet',
+		ui.ButtonSet.OK_CANCEL
+	);
+
+	if (response.getSelectedButton() !== ui.Button.OK) {
+		return errorResult('Đã huỷ nhập SPREADSHEET_ID');
+	}
+
+	var raw = asString(response.getResponseText());
+	if (!raw) {
+		ui.alert('Bạn chưa nhập ID/URL.');
+		return errorResult('Thiếu Spreadsheet ID/URL');
+	}
+
+	var result = setSetupSpreadsheetId(raw);
+	ui.alert('Đã lưu SPREADSHEET_ID: ' + result.spreadsheetId);
+	return result;
+}
+
+/**
+ * BƯỚC 2: seed toàn bộ sheet + dữ liệu mẫu theo menu vận tải.
+ */
+function STEP_2_Seed_Data_Mau() {
+	return setupTransportCustom();
+}
+
+/**
+ * BƯỚC 3: xóa dữ liệu mẫu (giữ header), an toàn để reset demo.
+ */
+function STEP_3_Xoa_All_Data_Mau() {
+	return clearTransportSampleData_();
+}
+
+/**
+ * Nút chạy nhanh ALL IN ONE trong menu.
+ */
+function STEP_4_ALL_IN_ONE() {
+	return Setup_ALL_IN_ONE_MVP_MAP();
+}
+
+function SHOW_HUONG_DAN_3_BUOC() {
+	var guide = [
+		'FleetPro Setup nhanh (cho người mới):',
+		'1) Bấm: Bước 1 - Nhập ID Sheet',
+		'2) Bấm: Bước 2 - Seed Data mẫu',
+		'3) Bấm: Chạy ALL IN ONE (hoặc Bước 3 nếu cần reset data mẫu)'
+	].join('\n');
+
+	Logger.log(guide);
+	try {
+		SpreadsheetApp.getUi().alert(guide);
+	} catch (_err) {
+	}
+
+	return okResult({ message: guide });
+}
+
+/**
+ * 1 NÚT RUN DUY NHẤT (ALL-IN-ONE)
+ * Dùng hàm này trong dropdown Apps Script để setup toàn bộ cho MVP vận tải.
+ */
+function Setup_ALL_IN_ONE_MVP_MAP() {
+	return setupTransportCustom();
+}
+
+/**
+ * Kiểm tra nhanh mục tiêu + đối tượng phục vụ của app (để team không đi lệch scope)
+ */
+function explainMvpMap() {
+	var out = {
+		status: 'ok',
+		app_name: TRANSPORT_APP_NAME,
+		mvp_map: MVP_MAP,
+		run_button: 'Setup_ALL_IN_ONE_MVP_MAP'
+	};
+	Logger.log(JSON.stringify(out));
+	return out;
+}
+
+function printTransportEnv() {
+	var props = PropertiesService.getScriptProperties();
+	var spreadsheetId = props.getProperty('SPREADSHEET_ID') || SETUP_CONFIG.SPREADSHEET_ID;
+	var tenantId = props.getProperty('DEFAULT_TENANT_ID') || SETUP_CONFIG.TENANT_ID;
+	var webhook = '';
+
+	// Webhook URL không auto lấy được chắc chắn trong GAS => user tự dán sau deploy
+	var envText = [
+		'VITE_GOOGLE_APPS_SCRIPT_WEBHOOK_URL=PASTE_YOUR_WEBAPP_EXEC_URL',
+		'TENANT_A=' + tenantId,
+		'TENANT_B=internal-tenant-2',
+		'TENANT_USER_TOKEN=',
+		'TENANT_EDITOR_TOKEN=',
+		'# SPREADSHEET_ID=' + spreadsheetId
+	].join('\n');
+
+	Logger.log(envText);
+	return envText;
+}
+
+function ensureSheetWithHeaders_(ss, sheetName, headers) {
+	var sheet = ss.getSheetByName(sheetName);
+	if (!sheet) {
+		sheet = ss.insertSheet(sheetName);
+	}
+
+	var values = sheet.getDataRange().getValues();
+	if (!values || values.length === 0 || values[0].length === 0 || !values[0][0]) {
+		sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+		sheet.setFrozenRows(1);
+		sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+	}
+}
+
+function ensureSheetWithSeed_(ss, sheetName, headers, sampleRows) {
+	ensureSheetWithHeaders_(ss, sheetName, headers);
+	var sheet = ss.getSheetByName(sheetName);
+	var values = sheet.getDataRange().getValues();
+
+	// Chỉ seed khi chưa có dữ liệu (an toàn cho production)
+	if (!values || values.length <= 1) {
+		if (sampleRows && sampleRows.length > 0) {
+			sheet.getRange(2, 1, sampleRows.length, headers.length).setValues(sampleRows);
+		}
+	}
+}
+
+function ensureTenantColumnAndBackfill_(ss, sheetName, tenantId) {
+	var sheet = ss.getSheetByName(sheetName);
+	if (!sheet) return;
+
+	var data = sheet.getDataRange().getValues();
+	if (!data || data.length === 0) return;
+
+	var headers = data[0].map(asString);
+	var tenantIdx = headers.indexOf('tenant_id');
+
+	if (tenantIdx < 0) {
+		headers.unshift('tenant_id');
+		sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+		for (var r = 1; r < data.length; r++) {
+			data[r].unshift(tenantId);
+		}
+		if (data.length > 1) {
+			sheet.getRange(2, 1, data.length - 1, headers.length).setValues(data.slice(1));
+		}
+		return;
+	}
+
+	// Có cột tenant_id nhưng dòng cũ trống => backfill
+	if (data.length > 1) {
+		var changed = false;
+		for (var i = 1; i < data.length; i++) {
+			if (!asString(data[i][tenantIdx])) {
+				data[i][tenantIdx] = tenantId;
+				changed = true;
+			}
+		}
+		if (changed) {
+			sheet.getRange(2, 1, data.length - 1, headers.length).setValues(data.slice(1));
+		}
+	}
+}
+
+function upsertTenantRow_(ss, tenantObj) {
+	var sheet = ss.getSheetByName('Tenants');
+	if (!sheet) return;
+
+	var data = sheet.getDataRange().getValues();
+	if (!data || data.length < 1) return;
+
+	var headers = data[0].map(asString);
+	var tenantCol = headers.indexOf('tenant_id');
+	if (tenantCol < 0) return;
+
+	var rowArray = objectToRow(headers, tenantObj);
+	for (var i = 1; i < data.length; i++) {
+		if (asString(data[i][tenantCol]) === asString(tenantObj.tenant_id)) {
+			sheet.getRange(i + 1, 1, 1, headers.length).setValues([rowArray]);
+			return;
+		}
+	}
+
+	sheet.appendRow(rowArray);
 }

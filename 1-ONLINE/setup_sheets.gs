@@ -180,3 +180,65 @@ function seedSampleData(limitPerSheet = 5, overwrite = false) {
   Logger.log('seedSampleData: Completed seeding sample data');
 }
 
+// ------------------ One-click setup for non-technical users ------------------
+// Chỉ cần sửa 2 dòng bên dưới rồi chạy quickSetupOnline()
+const APP_SCRIPT_CONFIG = {
+  WEBAPP_URL: 'https://script.google.com/macros/s/AKfycbzxU8JI_q47JuZxjXoDPuZubYKIY3VJlso6ivcDgcaytIJy9a9H6mZKR0yU_93DsAv2/exec',
+  SPREADSHEET_ID: '1SFXH7xwlMAGxjh-Y5PCglkadgxVVe5xRaEZZeewJv_o',
+  TENANT_A: 'internal-tenant-1',
+  TENANT_B: 'internal-tenant-2'
+};
+
+/**
+ * Chạy 1 lần để cấu hình toàn bộ:
+ * 1) Lưu Spreadsheet ID vào Script Properties
+ * 2) Tạo toàn bộ sheet + header
+ * 3) Seed dữ liệu mẫu
+ * 4) In block .env để copy về local
+ */
+function quickSetupOnline() {
+  if (!APP_SCRIPT_CONFIG.SPREADSHEET_ID) {
+    throw new Error('Thiếu APP_SCRIPT_CONFIG.SPREADSHEET_ID');
+  }
+
+  setSpreadsheetId(APP_SCRIPT_CONFIG.SPREADSHEET_ID);
+  setupSheets();
+  seedSampleData(5, false);
+
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('DEFAULT_TENANT_ID', APP_SCRIPT_CONFIG.TENANT_A || 'internal-tenant-1');
+
+  var envText = buildEnvTemplate();
+  Logger.log('=== COPY VAO FILE 1-ONLINE/.env ===\n' + envText);
+
+  return {
+    status: 'ok',
+    message: 'Quick setup hoàn tất. Xem Execution Log để copy .env',
+    spreadsheetId: APP_SCRIPT_CONFIG.SPREADSHEET_ID,
+    webappUrl: APP_SCRIPT_CONFIG.WEBAPP_URL,
+    env: envText
+  };
+}
+
+/**
+ * Trả về nội dung .env chuẩn dựa trên cấu hình ở trên.
+ */
+function buildEnvTemplate() {
+  return [
+    'VITE_GOOGLE_APPS_SCRIPT_WEBHOOK_URL=' + (APP_SCRIPT_CONFIG.WEBAPP_URL || ''),
+    'TENANT_A=' + (APP_SCRIPT_CONFIG.TENANT_A || 'internal-tenant-1'),
+    'TENANT_B=' + (APP_SCRIPT_CONFIG.TENANT_B || 'internal-tenant-2'),
+    'TENANT_USER_TOKEN=',
+    'TENANT_EDITOR_TOKEN='
+  ].join('\n');
+}
+
+/**
+ * Hàm hỗ trợ: chỉ in .env ra log để copy.
+ */
+function printEnvTemplate() {
+  var envText = buildEnvTemplate();
+  Logger.log('=== FILE 1-ONLINE/.env ===\n' + envText);
+  return envText;
+}
+
