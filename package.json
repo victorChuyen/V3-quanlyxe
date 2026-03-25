@@ -49,6 +49,7 @@
     "online:release-gate": "node 1-ONLINE/scripts/online-release-gate.js",
     "online:tenant-setup": "node 1-ONLINE/scripts/tenant-setup-wizard.js",
     "online:migrate": "node 1-ONLINE/scripts/migrate-tenant-data.js",
+    "online:sync:service": "node 1-ONLINE/scripts/sync-service-account.js",
     "online:docs": "cat 1-ONLINE/DOCUMENTATION_INDEX.md",
     "package:win": "npm run dist",
     "db:demo:reset": "node scripts/db_demo_reset.cjs",

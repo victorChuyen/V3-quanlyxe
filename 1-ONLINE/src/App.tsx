@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -43,16 +42,8 @@ const queryClient = new QueryClient({
 
 const App = () => {
   // Use HashRouter for Electron (file:// protocol), BrowserRouter for web
-  const isElectron = !!(window as any).__ELECTRON_RENDERER__;
+  const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
   const Router = isElectron ? HashRouter : BrowserRouter;
-
-  useEffect(() => {
-    // FIX: If running in Electron, force-clear 'app_mode' to prevent
-    // the data-adapter from trying to use LanClient (fetch) which causes failure.
-    if (isElectron) {
-      localStorage.removeItem('app_mode');
-    }
-  }, [isElectron]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { authAdapter } from '@/lib/data-adapter';
+import { isElectron } from '@/lib/data-adapter';
 
 export type UserWithRole = {
   id: string;
@@ -21,6 +22,9 @@ export const useUsers = () => {
   return useQuery({
     queryKey: ['users'],
     queryFn: async () => {
+      if (!isElectron()) {
+        return [] as UserWithRole[];
+      }
       const users = await authAdapter.listUsers();
       // Adapter returns standardized format, but ensure it matches UserWithRole
       return users.map((u: any) => ({
@@ -45,6 +49,9 @@ export const useAddUser = () => {
 
   return useMutation({
     mutationFn: async (payload: { email: string; password: string; full_name: string; role: string }) => {
+      if (!isElectron()) {
+        throw new Error('Online mode: quản lý user nội bộ được thực hiện qua API_KEYS/Account Service backend.');
+      }
       return await authAdapter.createUser(payload);
     },
     onSuccess: () => {
@@ -69,6 +76,9 @@ export const useUpdateUserRole = () => {
 
   return useMutation({
     mutationFn: async (payload: { user_id: string; role: string }) => {
+      if (!isElectron()) {
+        throw new Error('Online mode: cập nhật role cần thực hiện qua backend Account Service.');
+      }
       return await authAdapter.updateUserRole(payload.user_id, payload.role);
     },
     onSuccess: () => {
@@ -90,6 +100,9 @@ export const useDeleteUser = () => {
 
   return useMutation({
     mutationFn: async (user_id: string) => {
+      if (!isElectron()) {
+        throw new Error('Online mode: xóa user cần thực hiện qua backend Account Service.');
+      }
       return await authAdapter.deleteUser(user_id);
     },
     onSuccess: () => {

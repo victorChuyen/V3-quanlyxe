@@ -58,6 +58,7 @@ import { useBulkDelete } from "@/hooks/useBulkDelete";
 import { BulkDeleteDialog } from "@/components/shared/BulkDeleteDialog";
 import { BulkDeleteToolbar } from "@/components/shared/BulkDeleteToolbar";
 import { usePermissions } from "@/hooks/usePermissions";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Type definitions
 interface Driver {
@@ -201,16 +202,7 @@ export default function Drivers() {
   // Handlers
   const handleAdd = async () => {
     setSelectedDriver(null);
-    let nextCode = `TX0001`;
-    try {
-      // @ts-ignore
-      const res = await window.electronAPI.drivers.getNextCode();
-      if (res.success) {
-        nextCode = res.data;
-      }
-    } catch (err) {
-      console.error("Failed to fetch next code", err);
-    }
+    const nextCode = getNextCodeByPrefix((drivers || []).map(d => d.driver_code), 'TX', 4);
 
     form.reset({
       driver_code: nextCode,

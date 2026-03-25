@@ -27,11 +27,11 @@ const AuthContext = createContext<AuthContextType>({
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [userId, setUserId] = useState<string | null>(null);
-    const [role, setRole] = useState<UserRole>('viewer');
+    const [role, setRole] = useState<UserRole>('admin');  // ← DEV DEFAULT: ADMIN
     const [loading, setLoading] = useState(true);
 
     // Detect if running in Electron
-    const isElectron = !!(window as any).__ELECTRON_RENDERER__;
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
 
     const initAuth = useCallback(async () => {
         setLoading(true);

@@ -73,6 +73,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useBulkDelete } from "@/hooks/useBulkDelete";
 import { BulkDeleteDialog } from "@/components/shared/BulkDeleteDialog";
 import { BulkDeleteToolbar } from "@/components/shared/BulkDeleteToolbar";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Type definitions
 type RouteData = Route;
@@ -246,16 +247,7 @@ export default function Routes() {
 
   const handleAdd = async () => {
     setSelectedRoute(null);
-    let nextCode = `TD0001`;
-    try {
-      // @ts-ignore
-      const res = await window.electronAPI.routes.getNextCode();
-      if (res.success) {
-        nextCode = res.data;
-      }
-    } catch (err) {
-      console.error("Failed to fetch next code", err);
-    }
+    const nextCode = getNextCodeByPrefix((routes || []).map(r => r.route_code), 'TD', 4);
 
     form.reset({
       route_code: nextCode,

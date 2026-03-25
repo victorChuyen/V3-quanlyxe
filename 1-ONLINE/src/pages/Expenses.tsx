@@ -61,8 +61,8 @@ import { useDrivers } from "@/hooks/useDrivers";
 import { useTrips } from "@/hooks/useTrips";
 import { useClosedPeriods, isDateInClosedPeriod } from '@/hooks/useAccountingPeriods';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { isElectron } from "@/lib/data-adapter";
 import { usePermissions } from "@/hooks/usePermissions";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Types
 interface Expense {
@@ -118,6 +118,14 @@ const categoryIcons: Record<string, typeof Fuel> = {
   other: Wallet,
 };
 
+const onlineExpenseCategories = [
+  { id: 'fuel', category_name: 'Nhiên liệu', category_type: 'variable' },
+  { id: 'toll', category_name: 'Cầu đường', category_type: 'variable' },
+  { id: 'labor', category_name: 'Nhân công', category_type: 'fixed' },
+  { id: 'maintenance', category_name: 'Bảo dưỡng', category_type: 'variable' },
+  { id: 'other', category_name: 'Khác', category_type: 'variable' },
+];
+
 export default function Expenses() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -171,17 +179,7 @@ export default function Expenses() {
   // Expense Categories Hook
   const { data: categories } = useQuery({
     queryKey: ['expense_categories'],
-    queryFn: async () => {
-      try {
-        // @ts-ignore - window.electronAPI is injected by preload
-        const res = await (window as any).electronAPI?.expenseCategories?.list?.();
-        if (!res) return [];
-        if (!res.success) throw new Error(res.error);
-        return res.data;
-      } catch (err: any) {
-        return [];
-      }
-    }
+    queryFn: async () => onlineExpenseCategories,
   });
 
   // Mutation Hooks
@@ -228,16 +226,12 @@ export default function Expenses() {
   // Handlers
   const handleAdd = async () => {
     setSelectedExpense(null);
-    let nextCode = `CP2603001`;
-    try {
-      // @ts-ignore
-      const res = await window.electronAPI.expenses.getNextCode();
-      if (res.success) {
-        nextCode = res.data;
-      }
-    } catch (err) {
-      console.error("Failed to fetch next code", err);
-    }
+    const monthlyPrefix = `CP${format(new Date(), 'yyMM')}`;
+    const nextCode = getNextCodeByPrefix(
+      (expenses || []).map(e => e.expense_code),
+      monthlyPrefix,
+      4
+    );
 
     form.reset({
       expense_code: nextCode,

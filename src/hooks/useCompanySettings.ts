@@ -17,10 +17,17 @@ export const useCompanySettings = () => {
   return useQuery({
     queryKey: ['company_settings'],
     queryFn: async () => {
-      // @ts-ignore
-      const response = await window.electronAPI.companySettings.getSettings();
-      if (!response.success) throw new Error(response.error);
-      return response.data;
+      const draft = localStorage.getItem('online_company_settings_draft');
+      const draftObj = draft ? JSON.parse(draft) : {};
+
+      return {
+        company_name: draftObj.company_name || '',
+        email: draftObj.email || '',
+        tax_code: draftObj.tax_code || '',
+        address: draftObj.address || '',
+        phone: draftObj.phone || '',
+        website: draftObj.website || '',
+      };
     },
   });
 };
@@ -31,10 +38,8 @@ export const useSaveCompanySettings = () => {
 
   return useMutation({
     mutationFn: async (payload: CompanySettings) => {
-      // @ts-ignore
-      const response = await window.electronAPI.companySettings.updateSettings(payload);
-      if (!response.success) throw new Error(response.error);
-      return response.data;
+      localStorage.setItem('online_company_settings_draft', JSON.stringify(payload));
+      return payload;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['company_settings'] });

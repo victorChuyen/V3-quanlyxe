@@ -244,12 +244,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 export const useBackupsList = () => {
   return useQuery({
     queryKey: ['backups'],
-    queryFn: async () => {
-      if (!isElectron()) return [];
-      // @ts-ignore
-      const res = await window.electronAPI.backup.list();
-      return res.success ? res.data : [];
-    }
+    queryFn: async () => []
   });
 };
 
@@ -259,20 +254,6 @@ export const useDataBackup = () => {
 
   const performBackup = async () => {
     try {
-      if (isElectron()) {
-        // @ts-ignore
-        const res = await window.electronAPI.backup.create();
-        if (res.success) {
-          toast({ title: 'Sao lưu thành công', description: `Đã tạo bản sao lưu: ${res.data.name}` });
-          queryClient.invalidateQueries({ queryKey: ['backups'] });
-          return;
-        } else {
-          throw new Error(res.error);
-        }
-      }
-
-      // Web/Fallback logic
-      // Fetch all critical tables
       const trips = await tripAdapter.list();
       const expenses = await expenseAdapter.list();
       const drivers = await driverAdapter.list();
@@ -306,6 +287,7 @@ export const useDataBackup = () => {
         title: 'Sao lưu thành công',
         description: `Tệp sao lưu ${filename} đã được tải về máy của bạn.`,
       });
+      queryClient.invalidateQueries({ queryKey: ['backups'] });
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Lỗi khi sao lưu';
       toast({ title: 'Lỗi sao lưu', description: msg, variant: 'destructive' });
@@ -313,35 +295,15 @@ export const useDataBackup = () => {
   };
 
   const exportBackup = async (backupPath: string) => {
-    try {
-      if (!isElectron()) return;
-      // @ts-ignore
-      const res = await window.electronAPI.backup.export(backupPath);
-      if (res.success) {
-        toast({ title: 'Xuất file thành công', description: `Đã lưu file tại: ${res.filePath}` });
-      } else if (res.error !== 'Cancelled') {
-        throw new Error(res.error);
-      }
-    } catch (error: any) {
-      toast({ title: 'Lỗi xuất file', description: error.message, variant: 'destructive' });
-    }
+    toast({ title: 'Không khả dụng', description: 'Online mode không hỗ trợ export backup nội bộ kiểu Electron.' });
   };
 
   return { performBackup, exportBackup };
 };
 
 export const useHealthCheck = () => {
-  const { toast } = useToast();
-
   const checkHealth = async () => {
-    try {
-      if (!isElectron()) return { success: false, error: 'Only available in Electron' };
-      // @ts-ignore
-      const res = await window.electronAPI.debug.healthCheck();
-      return res;
-    } catch (error: any) {
-      return { success: false, error: error.message };
-    }
+    return { success: false, error: 'Online mode: dùng API health-check phía backend.' };
   };
 
   return { checkHealth };
@@ -352,23 +314,10 @@ export const usePurgeData = () => {
   const queryClient = useQueryClient();
 
   const purgeAllData = async () => {
-    try {
-      if (!isElectron()) return { success: false, error: 'Only available in Electron' };
-      // @ts-ignore
-      const res = await window.electronAPI.database.purgeAll();
-      if (res.success) {
-        // Invalidate all caches so UI refreshes
-        queryClient.invalidateQueries();
-        toast({
-          title: 'Xóa dữ liệu thành công',
-          description: `Đã xóa tất cả dữ liệu. Bản sao lưu đã được tạo tự động.`,
-        });
-      }
-      return res;
-    } catch (error: any) {
-      toast({ title: 'Lỗi', description: error.message, variant: 'destructive' });
-      return { success: false, error: error.message };
-    }
+    const result = { success: false, error: 'Online mode: purge toàn bộ phải thực hiện qua backend admin API.' };
+    toast({ title: 'Không khả dụng', description: result.error, variant: 'destructive' });
+    queryClient.invalidateQueries();
+    return result;
   };
 
   return { purgeAllData };

@@ -66,6 +66,7 @@ import {
 import { useCustomers } from "@/hooks/useCustomers";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Form Schema
 const orderSchema = z.object({
@@ -162,13 +163,8 @@ export default function TransportOrders() {
     // Handlers
     const handleAdd = useCallback(async () => {
         setSelectedOrder(null);
-        let nextCode = `DH${format(new Date(), 'yyMM')}0001`;
-        try {
-            const res = await (window as any).electronAPI.transportOrders.getNextCode();
-            if (res.success) nextCode = res.data;
-        } catch (err) {
-            console.error("Failed to fetch next code", err);
-        }
+        const monthlyPrefix = `DH${format(new Date(), 'yyMM')}`;
+        const nextCode = getNextCodeByPrefix((orders || []).map(o => o.order_code), monthlyPrefix, 4);
 
         form.reset({
             order_code: nextCode,

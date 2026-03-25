@@ -16,7 +16,7 @@ export default function Auth() {
     const [email, setEmail] = useState("admin@savaco.com");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
-    const isElectron = !!(window as any).__ELECTRON_RENDERER__;
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
 
     // Redirect if already logged in
     useEffect(() => {
@@ -31,8 +31,19 @@ export default function Auth() {
         setLoading(true);
 
         try {
-            if (!isElectron) {
-                throw new Error('Ứng dụng này chỉ hoạt động ở chế độ Electron (offline)');
+            if (!isElectron && import.meta.env.VITE_DEV_AUTO_LOGIN !== 'true') {
+                throw new Error('Online mode: cần backend Account Service hoặc bật VITE_DEV_AUTO_LOGIN=true cho môi trường dev.');
+            }
+
+            if (!isElectron && import.meta.env.VITE_DEV_AUTO_LOGIN === 'true') {
+                localStorage.setItem('_fleetpro_session', JSON.stringify({
+                    userId: 'dev-admin',
+                    role: 'admin',
+                    loginAt: Date.now(),
+                }));
+                await refreshAuth();
+                navigate('/');
+                return;
             }
 
             const electronAPI = (window as any).electronAPI;
@@ -128,8 +139,7 @@ export default function Auth() {
                         </Button>
 
                         <div className="text-xs text-gray-500 text-center mt-4">
-                            <p>🔒 Ứng dụng Offline 100% - Dữ liệu lưu trên máy</p>
-                            <p>📁 Electron Mode Active</p>
+                            <p>☁️ Ứng dụng Online - Google Sheets + Apps Script</p>
                         </div>
                     </form>
                 </CardContent>

@@ -31,7 +31,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const [loading, setLoading] = useState(true);
 
     // Detect if running in Electron
-    const isElectron = !!(window as any).__ELECTRON_RENDERER__;
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
 
     const initAuth = useCallback(async () => {
         setLoading(true);

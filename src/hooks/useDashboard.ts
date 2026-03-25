@@ -185,12 +185,7 @@ export const useExpenseBreakdown = (startDate: string, endDate: string) => {
     return useQuery({
         queryKey: ['dashboard', 'expenses', startDate, endDate],
         queryFn: async () => {
-            // Need categories first to map names
-            // Note: Adapters might need 'list' for categories
-            // If expenseCategories adapter missing, we might need raw SQL or check adapter again.
-            // preload.ts HAD expenseCategories.list()
-            const resultVals = await window.electronAPI.expenseCategories.list();
-            const categories = resultVals.success ? resultVals.data : [];
+            const categories = await dataAdapter.expenseCategories.list().catch(() => []);
             const catMap = new Map(categories.map((c: any) => [c.id as string, c.category_name]));
 
             const allExpenses = await expenseAdapter.list();

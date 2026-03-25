@@ -56,6 +56,7 @@ import { Badge } from "@/components/ui/badge";
 import { CustomerFilter } from "@/components/customers/CustomerFilter";
 import { ColumnChooser } from "@/components/vehicles/ColumnChooser";
 import { cn } from "@/lib/utils";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Type definitions
 type Customer = Database['public']['Tables']['customers']['Row'];
@@ -230,15 +231,7 @@ export default function Customers() {
 
   const handleAdd = async () => {
     setSelectedCustomer(null);
-    let nextCode = `KH0001`;
-    try {
-      const res = await window.electronAPI.customers.getNextCode();
-      if (res.success) {
-        nextCode = res.data;
-      }
-    } catch (err) {
-      console.error("Failed to fetch next code", err);
-    }
+    const nextCode = getNextCodeByPrefix((customers || []).map(c => c.customer_code), 'KH', 4);
 
     form.reset({
       customer_code: nextCode,

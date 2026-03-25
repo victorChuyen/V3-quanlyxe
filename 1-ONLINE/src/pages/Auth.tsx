@@ -16,7 +16,7 @@ export default function Auth() {
     const [email, setEmail] = useState("admin@savaco.com");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
-    const isElectron = !!(window as any).__ELECTRON_RENDERER__;
+    const isElectron = typeof window !== 'undefined' && !!(window as any).electronAPI;
 
     // Redirect if already logged in
     useEffect(() => {
@@ -31,6 +31,22 @@ export default function Auth() {
         setLoading(true);
 
         try {
+            // Dev mode auto-login enabled
+            if (import.meta.env.VITE_DEV_AUTO_LOGIN === 'true') {
+                // CRITICAL: Refresh AuthContext state before navigating
+                await refreshAuth();
+
+                toast({
+                    title: "Đăng nhập thành công (Dev Mode)",
+                    description: "Chào mừng Development Admin!",
+                });
+
+                // Redirect to dashboard
+                navigate("/");
+                return;
+            }
+
+            // Electron/offline mode
             if (!isElectron) {
                 throw new Error('Ứng dụng này chỉ hoạt động ở chế độ Electron (offline)');
             }

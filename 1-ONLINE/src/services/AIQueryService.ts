@@ -1,34 +1,22 @@
 /**
  * AI Query Service
  * Provides database query functions that AI can call via Function Calling
- * Uses Electron IPC to access database
+ * Uses data adapters to access database
  */
 
-// Type for window.electronAPI (exposed by preload.ts)
-declare global {
-    interface Window {
-        electronAPI: {
-            vehicles: {
-                list: () => Promise<any[]>;
-            };
-            drivers: {
-                list: () => Promise<any[]>;
-            };
-            customers: {
-                list: () => Promise<any[]>;
-            };
-            trips: {
-                list: () => Promise<any[]>;
-            };
-            expenses: {
-                list: () => Promise<any[]>;
-            };
-            maintenance: {
-                list: () => Promise<any[]>;
-            };
-        };
-    }
-}
+import {
+    vehicleAdapter,
+    driverAdapter,
+    customerAdapter,
+    tripAdapter,
+    expenseAdapter,
+    maintenanceAdapter,
+} from '@/lib/data-adapter';
+
+const listFromAdapter = async (adapter: any): Promise<any[]> => {
+    const response = await adapter.list();
+    return Array.isArray(response) ? response : (response?.data || []);
+};
 
 export const aiQueryService = {
     /**
@@ -39,8 +27,7 @@ export const aiQueryService = {
         type?: string;
         status?: string;
     }) {
-        const response = await window.electronAPI.vehicles.list() as any;
-        let results = Array.isArray(response) ? response : (response?.data || []);
+        let results = await listFromAdapter(vehicleAdapter);
 
         if (params.licensePlate) {
             results = results.filter(v =>
@@ -75,8 +62,7 @@ export const aiQueryService = {
         phone?: string;
         licenseNumber?: string;
     }) {
-        const response = await window.electronAPI.drivers.list() as any;
-        let results = Array.isArray(response) ? response : (response?.data || []);
+        let results = await listFromAdapter(driverAdapter);
 
         if (params.name) {
             results = results.filter(d =>
@@ -113,8 +99,7 @@ export const aiQueryService = {
         name?: string;
         taxCode?: string;
     }) {
-        const response = await window.electronAPI.customers.list() as any;
-        let results = Array.isArray(response) ? response : (response?.data || []);
+        let results = await listFromAdapter(customerAdapter);
 
         if (params.name) {
             results = results.filter(c =>
@@ -151,8 +136,7 @@ export const aiQueryService = {
 
         // If license plate provided, find vehicle ID first
         if (params.licensePlate && !vehicleId) {
-            const resp = await window.electronAPI.vehicles.list() as any;
-            const vehicles = Array.isArray(resp) ? resp : (resp?.data || []);
+            const vehicles = await listFromAdapter(vehicleAdapter);
             const vehicle = vehicles.find((v: any) =>
                 v.license_plate.toLowerCase().includes(params.licensePlate!.toLowerCase())
             );
@@ -163,8 +147,7 @@ export const aiQueryService = {
             return { error: 'Vehicle not found', trips: [] };
         }
 
-        const resp = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(resp) ? resp : (resp?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
         let results = trips.filter((t: any) => t.vehicle_id === vehicleId);
 
         if (params.startDate) {
@@ -201,8 +184,7 @@ export const aiQueryService = {
 
         // If driver name provided, find driver ID first
         if (params.driverName && !driverId) {
-            const resp = await window.electronAPI.drivers.list() as any;
-            const drivers = Array.isArray(resp) ? resp : (resp?.data || []);
+            const drivers = await listFromAdapter(driverAdapter);
             const driver = drivers.find((d: any) =>
                 d.full_name.toLowerCase().includes(params.driverName!.toLowerCase())
             );
@@ -213,8 +195,7 @@ export const aiQueryService = {
             return { error: 'Driver not found', trips: [] };
         }
 
-        const resp = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(resp) ? resp : (resp?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
         let results = trips.filter((t: any) => t.driver_id === driverId);
 
         if (params.startDate) {
@@ -247,8 +228,7 @@ export const aiQueryService = {
         startDate: string;
         endDate: string;
     }) {
-        const resp = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(resp) ? resp : (resp?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
         const filtered = trips.filter((t: any) =>
             t.departure_date >= params.startDate &&
             t.departure_date <= params.endDate
@@ -276,8 +256,7 @@ export const aiQueryService = {
         startDate?: string;
         endDate?: string;
     }) {
-        const resp = await window.electronAPI.expenses.list() as any;
-        const expenses = Array.isArray(resp) ? resp : (resp?.data || []);
+        const expenses = await listFromAdapter(expenseAdapter);
         let results = expenses;
 
         if (params.category) {
@@ -321,16 +300,14 @@ export const aiQueryService = {
         let vehicleId = params.vehicleId;
 
         if (params.licensePlate && !vehicleId) {
-            const resp = await window.electronAPI.vehicles.list() as any;
-            const vehicles = Array.isArray(resp) ? resp : (resp?.data || []);
+            const vehicles = await listFromAdapter(vehicleAdapter);
             const vehicle = vehicles.find((v: any) =>
                 v.license_plate.toLowerCase().includes(params.licensePlate!.toLowerCase())
             );
             if (vehicle) vehicleId = vehicle.id;
         }
 
-        const r = await window.electronAPI.maintenance.list() as any;
-        const maintenance = Array.isArray(r) ? r : (r?.data || []);
+        const maintenance = await listFromAdapter(maintenanceAdapter);
         let results = maintenance;
 
         if (vehicleId) {
@@ -359,8 +336,7 @@ export const aiQueryService = {
      * Get vehicle count by status
      */
     async getVehicleStats() {
-        const resp = await window.electronAPI.vehicles.list() as any;
-        const vehicles = Array.isArray(resp) ? resp : (resp?.data || []);
+        const vehicles = await listFromAdapter(vehicleAdapter);
 
         const byStatus: Record<string, number> = {};
         vehicles.forEach((v: any) => {
@@ -377,8 +353,7 @@ export const aiQueryService = {
      * Get driver count by status
      */
     async getDriverStats() {
-        const resp = await window.electronAPI.drivers.list() as any;
-        const drivers = Array.isArray(resp) ? resp : (resp?.data || []);
+        const drivers = await listFromAdapter(driverAdapter);
 
         const byStatus: Record<string, number> = {};
         drivers.forEach((d: any) => {
@@ -395,10 +370,8 @@ export const aiQueryService = {
      * Get top drivers by completed trips
      */
     async getTopDrivers(params: { limit?: number; startDate?: string; endDate?: string }) {
-        const r1 = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(r1) ? r1 : (r1?.data || []);
-        const r2 = await window.electronAPI.drivers.list() as any;
-        const drivers = Array.isArray(r2) ? r2 : (r2?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
+        const drivers = await listFromAdapter(driverAdapter);
 
         const limit = params.limit || 5;
 
@@ -441,10 +414,8 @@ export const aiQueryService = {
      * Get top customers by revenue
      */
     async getTopCustomers(params: { limit?: number; startDate?: string; endDate?: string }) {
-        const r1 = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(r1) ? r1 : (r1?.data || []);
-        const r2 = await window.electronAPI.customers.list() as any;
-        const customers = Array.isArray(r2) ? r2 : (r2?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
+        const customers = await listFromAdapter(customerAdapter);
 
         const limit = params.limit || 5;
 
@@ -482,12 +453,9 @@ export const aiQueryService = {
      * Get pending trips that need attention
      */
     async getPendingTrips() {
-        const r1 = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(r1) ? r1 : (r1?.data || []);
-        const r2 = await window.electronAPI.vehicles.list() as any;
-        const vehicles = Array.isArray(r2) ? r2 : (r2?.data || []);
-        const r3 = await window.electronAPI.drivers.list() as any;
-        const drivers = Array.isArray(r3) ? r3 : (r3?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
+        const vehicles = await listFromAdapter(vehicleAdapter);
+        const drivers = await listFromAdapter(driverAdapter);
 
         const pending = trips.filter(t =>
             t.status === 'scheduled' || t.status === 'confirmed' || t.status === 'in_transit'
@@ -512,14 +480,10 @@ export const aiQueryService = {
      * Get dashboard summary for quick overview
      */
     async getDashboardSummary(params: { startDate?: string; endDate?: string }) {
-        const r1 = await window.electronAPI.trips.list() as any;
-        const trips = Array.isArray(r1) ? r1 : (r1?.data || []);
-        const r2 = await window.electronAPI.vehicles.list() as any;
-        const vehicles = Array.isArray(r2) ? r2 : (r2?.data || []);
-        const r3 = await window.electronAPI.drivers.list() as any;
-        const drivers = Array.isArray(r3) ? r3 : (r3?.data || []);
-        const r4 = await window.electronAPI.expenses.list() as any;
-        const expenses = Array.isArray(r4) ? r4 : (r4?.data || []);
+        const trips = await listFromAdapter(tripAdapter);
+        const vehicles = await listFromAdapter(vehicleAdapter);
+        const drivers = await listFromAdapter(driverAdapter);
+        const expenses = await listFromAdapter(expenseAdapter);
 
         // Filter by date if provided
         const filteredTrips = trips.filter(t => {

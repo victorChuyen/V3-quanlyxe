@@ -43,14 +43,14 @@ import {
 } from "lucide-react";
 import { ChangePasswordForm } from "@/components/settings/ChangePasswordForm";
 import { AISettingsForm } from "@/components/settings/AISettingsForm";
-import { LanSettingsForm } from "@/components/settings/LanSettingsForm";
 import { GDriveSettingsForm } from "@/components/settings/GDriveSettingsForm";
-import { Network, Cloud } from "lucide-react";
+import { Cloud } from "lucide-react";
 
 export default function Settings() {
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  const hasElectronApi = typeof window !== 'undefined' && !!(window as any).electronAPI;
   const { role, userId } = useAuth();
   const searchParams = new URLSearchParams(location.search);
   const currentTab = searchParams.get('tab') || 'company';
@@ -61,6 +61,12 @@ export default function Settings() {
     newParams.set('tab', value);
     navigate({ search: newParams.toString() }, { replace: true });
   };
+
+  useEffect(() => {
+    if (currentTab === 'lan') {
+      handleTabChange('cloud');
+    }
+  }, [currentTab]);
 
   const { data: companySettings, isLoading: companyLoading } = useCompanySettings();
   const companySave = useSaveCompanySettings();
@@ -172,17 +178,6 @@ export default function Settings() {
           <div className="hidden lg:block w-px h-6 bg-border mx-1 self-center"></div>
 
           <TabsTrigger 
-            value="lan" 
-            className="gap-2 flex-1 lg:flex-none transition-all duration-300
-              data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-500 data-[state=active]:to-emerald-600 
-              data-[state=active]:text-white data-[state=active]:shadow-md data-[state=active]:shadow-emerald-500/20
-              data-[state=inactive]:text-emerald-600 dark:data-[state=inactive]:text-emerald-400
-              hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-          >
-            <Network className="w-4 h-4" />
-            <span className="hidden sm:inline font-medium">Kết nối LAN</span>
-          </TabsTrigger>
-          <TabsTrigger 
             value="cloud" 
             className="gap-2 flex-1 lg:flex-none transition-all duration-300
               data-[state=active]:bg-gradient-to-r data-[state=active]:from-blue-500 data-[state=active]:to-indigo-600 
@@ -191,7 +186,7 @@ export default function Settings() {
               hover:bg-blue-50 dark:hover:bg-blue-950/30"
           >
             <Cloud className="w-4 h-4" />
-            <span className="hidden sm:inline font-medium">Đám mây</span>
+            <span className="hidden sm:inline font-medium">Google Sheets</span>
           </TabsTrigger>
         </TabsList>
 
@@ -253,8 +248,13 @@ export default function Settings() {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {!hasElectronApi && (
+                <div className="mb-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                  Online mode: quản lý tài khoản cần thực hiện qua Account Service/API_KEYS phía backend.
+                </div>
+              )}
               <div className="space-y-4">
-                <Button onClick={() => setShowAddUserModal(true)} className="mb-4">
+                <Button onClick={() => setShowAddUserModal(true)} className="mb-4" disabled={!hasElectronApi}>
                   <Plus className="w-4 h-4 mr-2" />
                   Thêm người dùng
                 </Button>
@@ -472,32 +472,34 @@ export default function Settings() {
                 </Card>
 
                 {/* Integrity Check */}
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="p-2 bg-amber-100 rounded-lg">
-                        <AlertCircle className="w-6 h-6 text-amber-600" />
+                {hasElectronApi && (
+                  <Card>
+                    <CardContent className="pt-6">
+                      <div className="flex items-center gap-4 mb-4">
+                        <div className="p-2 bg-amber-100 rounded-lg">
+                          <AlertCircle className="w-6 h-6 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium">Kiểm tra dữ liệu</p>
+                          <p className="text-sm text-muted-foreground">
+                            Quét lỗi mồ côi, trùng lặp
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-medium">Kiểm tra dữ liệu</p>
-                        <p className="text-sm text-muted-foreground">
-                          Quét lỗi mồ côi, trùng lặp
-                        </p>
-                      </div>
-                    </div>
-                    <Button variant="outline" className="w-full" onClick={async () => {
-                      const res = await checkHealth();
-                      if (res.success) {
-                        setHealthResult(res.data);
-                        setHealthDialogOpen(true);
-                      } else {
-                        toast({ title: 'Lỗi', description: res.error, variant: 'destructive' });
-                      }
-                    }}>
-                      Kiểm tra ngay
-                    </Button>
-                  </CardContent>
-                </Card>
+                      <Button variant="outline" className="w-full" onClick={async () => {
+                        const res = await checkHealth();
+                        if (res.success) {
+                          setHealthResult(res.data);
+                          setHealthDialogOpen(true);
+                        } else {
+                          toast({ title: 'Lỗi', description: res.error, variant: 'destructive' });
+                        }
+                      }}>
+                        Kiểm tra ngay
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
 
                 <Card>
                   <CardContent className="pt-6">
@@ -528,7 +530,7 @@ export default function Settings() {
               </div>
 
               {/* Backups List */}
-              <Card>
+              {hasElectronApi && <Card>
                 <CardHeader>
                   <CardTitle>Danh sách bản sao lưu (SQLite)</CardTitle>
                   <CardDescription>
@@ -567,7 +569,7 @@ export default function Settings() {
                     </table>
                   </div>
                 </CardContent>
-              </Card>
+              </Card>}
 
               <div className="grid grid-cols-2 gap-4">
                 <p className="text-sm text-muted-foreground">
@@ -578,7 +580,7 @@ export default function Settings() {
             </CardContent>
           </Card>
           {/* Danger Zone - Admin Only */}
-          {role === 'admin' && (
+          {hasElectronApi && role === 'admin' && (
             <Card className="border-red-300 bg-red-50/50 dark:bg-red-950/20">
               <CardHeader>
                 <CardTitle className="text-red-700 dark:text-red-400 flex items-center gap-2">
@@ -605,10 +607,6 @@ export default function Settings() {
 
         <TabsContent value="ai">
           <AISettingsForm />
-        </TabsContent>
-
-        <TabsContent value="lan">
-          <LanSettingsForm />
         </TabsContent>
 
         <TabsContent value="cloud">

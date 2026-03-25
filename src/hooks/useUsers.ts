@@ -21,7 +21,7 @@ export const useUsers = () => {
   return useQuery({
     queryKey: ['users'],
     queryFn: async () => {
-      const users = await authAdapter.listUsers();
+      const users = await authAdapter.listUsers().catch(() => []);
       // Adapter returns standardized format, but ensure it matches UserWithRole
       return users.map((u: any) => ({
         id: u.user_id || u.id,
@@ -45,7 +45,7 @@ export const useAddUser = () => {
 
   return useMutation({
     mutationFn: async (payload: { email: string; password: string; full_name: string; role: string }) => {
-      return await authAdapter.createUser(payload);
+      throw new Error('Online mode: quản lý user cần thực hiện qua Account Service backend.');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -69,7 +69,7 @@ export const useUpdateUserRole = () => {
 
   return useMutation({
     mutationFn: async (payload: { user_id: string; role: string }) => {
-      return await authAdapter.updateUserRole(payload.user_id, payload.role);
+      throw new Error('Online mode: cập nhật role cần thực hiện qua backend Account Service.');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -90,7 +90,7 @@ export const useDeleteUser = () => {
 
   return useMutation({
     mutationFn: async (user_id: string) => {
-      return await authAdapter.deleteUser(user_id);
+      throw new Error('Online mode: xóa user cần thực hiện qua backend Account Service.');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });

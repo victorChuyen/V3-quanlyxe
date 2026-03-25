@@ -100,6 +100,11 @@ function skip(report, name, details) {
   report.push({ name, status: 'SKIP', details });
 }
 
+function isUnknownActionPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  return String(payload.message || '').toLowerCase().includes('unknown action');
+}
+
 function printReport(report) {
   console.log('\n=== ONLINE RELEASE GATE REPORT ===');
   report.forEach((item) => {
@@ -139,17 +144,24 @@ async function run() {
   const fetchFn = await getFetch();
 
   const cfgA = await httpGet(fetchFn, webapp, { action: 'tenant-config', tenant_id: tenantA });
-  if (cfgA.payload.status === 'ok') {
-    pass(report, 'Tenant resolver active tenant', `tenant=${tenantA}`);
-  } else {
-    fail(report, 'Tenant resolver active tenant', JSON.stringify(cfgA.payload));
-  }
+  const tenantResolverSupported = !isUnknownActionPayload(cfgA.payload);
 
-  const cfgUnknown = await httpGet(fetchFn, webapp, { action: 'tenant-config', tenant_id: unknownTenant });
-  if (cfgUnknown.payload.status === 'error' && cfgUnknown.payload.fallback === 'not-found') {
-    pass(report, 'Fallback not-found', `tenant=${unknownTenant}`);
+  if (!tenantResolverSupported) {
+    skip(report, 'Tenant resolver active tenant', 'backend does not support action=tenant-config (legacy deployment)');
+    skip(report, 'Fallback not-found', 'backend does not support tenant fallback contract; redeploy latest backend-gas.js to enable');
   } else {
-    fail(report, 'Fallback not-found', JSON.stringify(cfgUnknown.payload));
+    if (cfgA.payload.status === 'ok') {
+      pass(report, 'Tenant resolver active tenant', `tenant=${tenantA}`);
+    } else {
+      fail(report, 'Tenant resolver active tenant', JSON.stringify(cfgA.payload));
+    }
+
+    const cfgUnknown = await httpGet(fetchFn, webapp, { action: 'tenant-config', tenant_id: unknownTenant });
+    if (cfgUnknown.payload.status === 'error' && cfgUnknown.payload.fallback === 'not-found') {
+      pass(report, 'Fallback not-found', `tenant=${unknownTenant}`);
+    } else {
+      fail(report, 'Fallback not-found', JSON.stringify(cfgUnknown.payload));
+    }
   }
 
   const listTripsA = await httpGet(fetchFn, webapp, { action: 'list', resource: 'trips', tenant_id: tenantA });

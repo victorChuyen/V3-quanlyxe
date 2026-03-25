@@ -31,17 +31,17 @@ import { useAuth, UserRole } from "@/contexts/AuthContext";
 // Define which roles can access each menu item
 const roleAccessMap: Record<string, UserRole[]> = {
   "/": ["admin", "manager", "dispatcher", "accountant", "driver", "viewer"], // Dashboard for all
-  "/vehicles": ["admin", "manager", "dispatcher"],
-  "/drivers": ["admin", "manager", "dispatcher"],
-  "/routes": ["admin", "manager", "dispatcher"],
-  "/customers": ["admin", "manager", "dispatcher", "accountant"],
-  "/trips": ["admin", "manager", "dispatcher", "accountant"],
-  "/expenses": ["admin", "manager", "dispatcher", "accountant"],
+  "/vehicles": ["admin", "manager", "dispatcher", "viewer"],
+  "/drivers": ["admin", "manager", "dispatcher", "viewer"],
+  "/routes": ["admin", "manager", "dispatcher", "viewer"],
+  "/customers": ["admin", "manager", "accountant", "viewer"], // Accountant + viewer only
+  "/trips": ["admin", "manager", "dispatcher", "accountant", "driver", "viewer"],
+  "/expenses": ["admin", "manager", "dispatcher", "accountant"], // Accountant primary
   "/transport-orders": ["admin", "manager", "dispatcher", "accountant"],
   "/dispatch": ["admin", "manager", "dispatcher"],
-  "/maintenance": ["admin", "manager"],
+  "/maintenance": ["admin", "manager", "accountant"], // Accountant needs maintenance costs
   "/inventory/tires": ["admin", "manager", "accountant"],
-  "/reports": ["admin", "manager", "accountant"],
+  "/reports": ["admin", "manager", "accountant", "viewer"],
   "/alerts": ["admin", "manager", "dispatcher"],
   "/settings": ["admin"], // Only admin
   "/profile": ["admin", "manager", "dispatcher", "accountant", "driver", "viewer"], // All users

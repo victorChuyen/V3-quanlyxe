@@ -1,9 +1,8 @@
 /**
  * Data Adapter Layer (Factory Pattern)
- * Provides interface for data access (Electron + Web/Google Sheets)
+ * Provides interface for data access (Web/Google Sheets + optional Electron)
  */
 
-import { LanClient } from '@/services/lan/LanClient';
 import { googleSheetsService } from '@/services/googleSheetsService';
 
 // Helper to check environment
@@ -14,12 +13,6 @@ export const isElectron = () => {
 // Check if running in web browser (not Electron)
 export const isWeb = () => {
     return !isElectron();
-};
-
-// Mode Helper
-const isLanMode = () => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('app_mode') === 'LAN_CLIENT';
 };
 
 /**
@@ -86,7 +79,7 @@ const webDataAdapters: Record<string, any> = {
 
 /**
  * AdapterFactory
- * Automatically routes method calls to Electron, LAN, or Web (Google Sheets)
+ * Automatically routes method calls to Web (Google Sheets) or Electron
  */
 export class AdapterFactory {
     static getAdapter(domainName: string): any {
@@ -108,26 +101,17 @@ export class AdapterFactory {
                     }
 
                     // Electron/Desktop fallback
-                    if (isLanMode()) {
-                        const lanDomain = (LanClient as any)[domainName];
-                        if (lanDomain && typeof lanDomain[prop] === 'function') {
-                            const res = await lanDomain[prop](...args);
-                            if (res && res.data !== undefined) return res.data;
-                            return res;
-                        }
-                    } else {
-                        const win = window as any;
-                        if (!win.electronAPI || !win.electronAPI[domainName]) {
-                            throw new Error(`Domain ${domainName} not mapped in preload.ts`);
-                        }
-                        const ipcDomain = win.electronAPI[domainName];
-                        if (ipcDomain && typeof ipcDomain[prop] === 'function') {
-                            const res = await ipcDomain[prop](...args);
-                            if (res && !res.success) throw new Error(res.error || `Lỗi khi gọi ${domainName}.${prop}`);
-                            if (res && res.data !== undefined) return res.data;
-                            if (res && res.success) return undefined; // Return undefined for success without data
-                            return res;
-                        }
+                    const win = window as any;
+                    if (!win.electronAPI || !win.electronAPI[domainName]) {
+                        throw new Error(`Domain ${domainName} not mapped in preload.ts`);
+                    }
+                    const ipcDomain = win.electronAPI[domainName];
+                    if (ipcDomain && typeof ipcDomain[prop] === 'function') {
+                        const res = await ipcDomain[prop](...args);
+                        if (res && !res.success) throw new Error(res.error || `Lỗi khi gọi ${domainName}.${prop}`);
+                        if (res && res.data !== undefined) return res.data;
+                        if (res && res.success) return undefined; // Return undefined for success without data
+                        return res;
                     }
                     throw new Error(`Method ${prop} not found on adapter ${domainName}`);
                 };

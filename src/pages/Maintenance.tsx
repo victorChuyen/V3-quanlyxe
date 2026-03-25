@@ -53,6 +53,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/hooks/use-auth";
 import { Label } from "@/components/ui/label";
+import { getNextCodeByPrefix } from "@/lib/code-generator";
 
 // Type definitions
 interface MaintenanceOrder {
@@ -183,16 +184,8 @@ export default function Maintenance() {
   // Handlers
   const handleAdd = useCallback(async () => {
     setSelectedOrder(null);
-    let nextCode = `BT2603001`;
-    try {
-      // @ts-ignore
-      const res = await window.electronAPI.maintenance.getNextCode();
-      if (res.success) {
-        nextCode = res.data;
-      }
-    } catch (err) {
-      console.error("Failed to fetch next code", err);
-    }
+    const monthlyPrefix = `BT${format(new Date(), 'yyMM')}`;
+    const nextCode = getNextCodeByPrefix((orders || []).map(o => o.order_code), monthlyPrefix, 4);
 
     form.reset({
       order_code: nextCode,

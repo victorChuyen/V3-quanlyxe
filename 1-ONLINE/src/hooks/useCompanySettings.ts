@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 // Supabase removed for offline mode
 import { useToast } from '@/hooks/use-toast';
+import { isElectron } from '@/lib/data-adapter';
+import { googleSheetsService } from '@/services/googleSheetsService';
 
 type CompanySettings = {
   id?: string;
@@ -17,10 +19,25 @@ export const useCompanySettings = () => {
   return useQuery({
     queryKey: ['company_settings'],
     queryFn: async () => {
-      // @ts-ignore
-      const response = await window.electronAPI.companySettings.getSettings();
-      if (!response.success) throw new Error(response.error);
-      return response.data;
+      if (isElectron()) {
+        // @ts-ignore
+        const response = await window.electronAPI.companySettings.getSettings();
+        if (!response.success) throw new Error(response.error);
+        return response.data;
+      }
+
+      const tenantCfg = await googleSheetsService.fetchTenantConfig();
+      const draft = localStorage.getItem('online_company_settings_draft');
+      const draftObj = draft ? JSON.parse(draft) : {};
+
+      return {
+        company_name: draftObj.company_name || tenantCfg?.app_name || '',
+        email: draftObj.email || tenantCfg?.support_email || '',
+        tax_code: draftObj.tax_code || '',
+        address: draftObj.address || '',
+        phone: draftObj.phone || '',
+        website: draftObj.website || '',
+      };
     },
   });
 };
@@ -31,14 +48,26 @@ export const useSaveCompanySettings = () => {
 
   return useMutation({
     mutationFn: async (payload: CompanySettings) => {
-      // @ts-ignore
-      const response = await window.electronAPI.companySettings.updateSettings(payload);
-      if (!response.success) throw new Error(response.error);
-      return response.data;
+      if (isElectron()) {
+        // @ts-ignore
+        const response = await window.electronAPI.companySettings.updateSettings(payload);
+        if (!response.success) throw new Error(response.error);
+        return response.data;
+      }
+
+      localStorage.setItem('online_company_settings_draft', JSON.stringify(payload));
+      return payload;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['company_settings'] });
-      toast({ title: 'Lưu thành công', description: 'Thông tin công ty đã được cập nhật.' });
+      if (isElectron()) {
+        toast({ title: 'Lưu thành công', description: 'Thông tin công ty đã được cập nhật.' });
+      } else {
+        toast({
+          title: 'Đã lưu cấu hình online',
+          description: 'Đã lưu bản nháp cục bộ. Để đồng bộ gốc lên Google Sheets, chạy script service-account sync.',
+        });
+      }
     },
     onError: (error: Error) => {
       const msg = String(error.message || error);

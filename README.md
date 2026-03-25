@@ -1,15 +1,15 @@
-# FleetPro Desktop (SAVACO APP)
+# FleetPro Online (SAVACO APP)
 
 ## 🚀 Giới Thiệu
-FleetPro Desktop là giải pháp quản lý vận tải chuyên nghiệp, được thiết kế theo triết lý "Offline First" kết hợp với sức mạnh AI. Ứng dụng giúp bạn quản lý đội xe, tài xế, chi phí và lợi nhuận một cách chính xác, bảo mật và hiệu quả.
+FleetPro Online là giải pháp quản lý vận tải chuyên nghiệp theo mô hình Google Sheets + Apps Script. Ứng dụng giúp bạn quản lý đội xe, tài xế, chi phí và lợi nhuận theo thời gian thực, đa thiết bị, dễ triển khai.
 
 ## ✨ Tính Năng Nổi Bật
-- **Hoạt động Offline**: Dữ liệu lưu trữ cục bộ, không phụ thuộc internet.
+- **Hoạt động Online**: Dữ liệu tập trung trên Google Sheets, truy cập mọi nơi.
 - **Quản lý Đa chiều**: Xe, Tài xế, Khách hàng, Tuyến đường, Bảo trì.
 - **Báo cáo Tức thì**: Dashboard trực quan về Doanh thu, Lợi nhuận, Chi phí.
 - **Cảnh báo Thông minh**: Tự động nhắc hạn đăng kiểm, bảo hiểm, bằng lái.
 - **Trợ lý AI**: Hỏi đáp số liệu bằng ngôn ngữ tự nhiên (cần Internet).
-- **Chế độ LAN**: Kết nối nhiều máy tính trong cùng mạng nội bộ (Mới).
+- **Đồng bộ Cloud**: Kết nối Apps Script Webhook + Service Account.
 
 ## 🛠️ Cài Đặt và Sử Dụng
 
@@ -23,30 +23,31 @@ FleetPro Desktop là giải pháp quản lý vận tải chuyên nghiệp, đư�
 2. Chạy file cài đặt và làm theo hướng dẫn.
 3. Ứng dụng sẽ tự động khởi động sau khi cài xong.
 
-## 🌐 Hướng Dẫn Cấu Hình LAN (Nhiều Máy)
+## 🌐 Hướng Dẫn Cấu Hình Online
 
-Ứng dụng hỗ trợ mô hình **1 Máy Chủ (Server) - Nhiều Máy Trạm (Client)** để chia sẻ dữ liệu.
+Ứng dụng hỗ trợ mô hình **multi-tenant online** với Google Sheets làm data source và Apps Script làm API.
 
-### Bước 1: Cấu hình Máy Chủ (Server)
-Máy tính này sẽ lưu trữ dữ liệu chính.
-1. Mở ứng dụng, vào **Cài Đặt** > **Kết Nối LAN**.
-2. Chọn chế độ: **LAN Server (Máy chủ)**.
-3. Ghi lại **Cổng Server** (Mặc định: 3000) và **Mã Bảo Mật**.
-4. Nhấn **Lưu Cấu Hình**.
-5. *Lưu ý: Bạn cần biết địa chỉ IP của máy này trong mạng LAN (VD: 192.168.1.10) để cung cấp cho máy trạm.*
+### Bước 1: Chuẩn bị Google Sheets và Service Account
+1. Tạo (hoặc dùng) Google Sheet dữ liệu chuẩn vận tải.
+2. Tạo Service Account trên Google Cloud.
+3. Share quyền **Editor** cho email Service Account vào Google Sheet.
 
-### Bước 2: Cấu hình Máy Trạm (Client)
-Các máy tính khác kết nối vào máy chủ để xem/nhập liệu.
-1. Mở ứng dụng, vào **Cài Đặt** > **Kết Nối LAN**.
-2. Chọn chế độ: **LAN Client (Máy trạm)**.
-3. Nhập **Địa chỉ IP Server** (IP của máy ở Bước 1).
-4. Nhập **Cổng** và **Mã Bảo Mật** giống máy chủ.
-5. Nhấn **Kiểm Tra Kết Nối**. Nếu thành công (Hiện dấu tích xanh), nhấn **Lưu Cấu Hình**.
+### Bước 2: Cấu hình ứng dụng
+1. Mở ứng dụng, vào **Cài Đặt** > **Google Sheets**.
+2. Nhập **Apps Script Webhook URL**.
+3. Nhập **Google Sheet Edit URL**.
+4. Nhập **Service Account Email** và (tuỳ chọn) **Tenant Editor Token**.
+5. Nhấn **Lưu cấu hình online**.
+
+### Bước 3: Đồng bộ dữ liệu
+1. Chạy script sync service-account để đẩy dữ liệu mẫu/khởi tạo lên Sheets.
+2. Kiểm tra tenant-config trả về trạng thái OK.
+3. Bắt đầu nhập liệu nghiệp vụ trực tiếp ở chế độ online.
 
 ## ⚠️ Lưu Ý Quan Trọng
-- **Firewall**: Đảm bảo Tường lửa (Windows Firewall) trên máy chủ cho phép ứng dụng đi qua cổng 3000 (hoặc cổng bạn chọn).
-- **Mạng**: Các máy phải cùng kết nối một mạng Wifi hoặc dây LAN.
-- **Dữ liệu**: Hãy thường xuyên Sao lưu dữ liệu (trong phần Cài đặt > Dữ liệu) để tránh rủi ro mất mát.
+- **Token**: Không chia sẻ editor token cho người dùng không có quyền ghi dữ liệu.
+- **Phân quyền**: Dùng role/tenant rõ ràng giữa Admin, Kế toán, Điều phối, Viewer.
+- **Sao lưu**: Duy trì snapshot định kỳ trên Google Sheets và backup xuất file.
 
 ---
 © 2026 FleetPro Team. All rights reserved.

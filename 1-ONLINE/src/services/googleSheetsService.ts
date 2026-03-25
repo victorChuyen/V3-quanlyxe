@@ -4,6 +4,7 @@
  */
 
 const WEBHOOK_URL = import.meta.env.VITE_GOOGLE_APPS_SCRIPT_WEBHOOK_URL;
+const TENANT_EDITOR_TOKEN = import.meta.env.VITE_TENANT_EDITOR_TOKEN || import.meta.env.TENANT_EDITOR_TOKEN || '';
 
 const getTenantId = () => {
     try {
@@ -107,7 +108,11 @@ export const googleSheetsService = {
                 headers: {
                     'Content-Type': 'text/plain',
                 },
-                body: JSON.stringify({ ...data, tenant_id: getTenantId() }),
+                body: JSON.stringify({
+                    ...data,
+                    tenant_id: getTenantId(),
+                    ...(TENANT_EDITOR_TOKEN ? { token: TENANT_EDITOR_TOKEN } : {}),
+                }),
             });
             if (!response.ok) return false;
             return true;
@@ -126,6 +131,28 @@ export const googleSheetsService = {
     async getExpenses(tripId?: string) {
         if (!tripId) return listResource('expenses');
         return listResource('expenses', { 'Chuyến': tripId });
+    },
+
+    async listResource(resource: string, params: Record<string, string> = {}) {
+        return listResource(resource, params);
+    },
+
+    async upsert(resource: string, rows: any[], keyColumn?: string): Promise<boolean> {
+        return this.submit({
+            type: 'upsert',
+            resource,
+            rows,
+            ...(keyColumn ? { keyColumn } : {}),
+        });
+    },
+
+    async delete(resource: string, keyValue: string, keyColumn?: string): Promise<boolean> {
+        return this.submit({
+            type: 'del',
+            resource,
+            keyValue,
+            ...(keyColumn ? { keyColumn } : {}),
+        });
     },
 
     // Mutation Methods
