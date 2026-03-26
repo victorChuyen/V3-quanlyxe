@@ -25,6 +25,7 @@ const Reports = lazy(() => import("./pages/Reports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const TransportOrders = lazy(() => import("./pages/TransportOrders"));
+const ControlPanelAdmin = lazy(() => import("./pages/ControlPanelAdmin"));
 const TiresInventory = lazy(() => import("./pages/inventory/TireInventory"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const UserProfilePage = lazy(() => import("./pages/UserProfilePage"));
@@ -80,6 +81,7 @@ const App = () => {
                   <Route path="/inventory/tires" element={<TiresInventory />} />
                   <Route path="/reports" element={<Reports />} />
                   <Route path="/alerts" element={<Alerts />} />
+                  <Route path="/control-panel" element={<ControlPanelAdmin />} />
                   <Route path="/settings" element={<Settings />} />
                   <Route path="/profile" element={<UserProfilePage />} />
                   <Route path="*" element={<NotFound />} />

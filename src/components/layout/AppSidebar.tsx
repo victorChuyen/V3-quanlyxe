@@ -17,6 +17,7 @@ import {
   Lock,
   Bell,
   UserCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
@@ -43,6 +44,7 @@ const roleAccessMap: Record<string, UserRole[]> = {
   "/inventory/tires": ["admin", "manager", "accountant"],
   "/reports": ["admin", "manager", "accountant"],
   "/alerts": ["admin", "manager", "dispatcher"],
+  "/control-panel": ["admin"],
   "/settings": ["admin"], // Only admin
   "/profile": ["admin", "manager", "dispatcher", "accountant", "driver", "viewer"], // All users
 };
@@ -61,6 +63,7 @@ const navItems = [
   { path: "/inventory/tires", label: "Kho Vật Tư & Lốp", icon: Package },
   { path: "/reports", label: "Báo Cáo Tổng Hợp", icon: BarChart3 },
   { path: "/alerts", label: "Cài Đặt Cảnh Báo", icon: Bell },
+  { path: "/control-panel", label: "Control Panel Admin", icon: ShieldCheck },
   { path: "/profile", label: "Hồ Sơ Cá Nhân", icon: UserCircle },
   { path: "/settings", label: "Cài Đặt Hệ Thống", icon: Settings },
 ];

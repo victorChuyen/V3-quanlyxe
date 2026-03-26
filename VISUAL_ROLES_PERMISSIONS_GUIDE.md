@@ -552,3 +552,106 @@ VIEWER (Kimsat)
 
 This visual guide complements the detailed analysis document. Reference this for quick permission lookups!
 
+---
+
+## Product Gap Matrix (90 ngày) — Theo MVP MAP & Nhu cầu thực tế
+
+### 1) Đánh giá mức độ đáp ứng hiện tại
+
+```
+Persona                  │ Hiện tại đáp ứng │ Thiếu quan trọng nhất
+─────────────────────────┼──────────────────┼────────────────────────────────────────────
+Tài xế                   │ Trung bình       │ Luồng mobile 1 chạm: nhận chuyến / check-in / POD
+Quản lý xe - điều phối   │ Khá              │ Timeline điều xe + conflict detection realtime
+Giám đốc - chủ DN        │ Trung bình       │ KPI lợi nhuận theo tuyến/khách + cảnh báo rủi ro
+SaaS Admin               │ Khá              │ Billing/plan/quota + tenant lifecycle đầy đủ
+```
+
+### 2) Must / Should / Could theo 90 ngày
+
+#### P0 (0–30 ngày) — Bắt buộc Go-Live
+
+1. **Driver Console (mobile-first)**
+  - Nút: `Nhận chuyến` -> `Bắt đầu` -> `Đến nơi` -> `Hoàn tất`.
+  - Gắn chứng từ giao hàng (ảnh/POD) và mốc thời gian tự động.
+2. **Dispatch Timeline + Conflict Guard**
+  - Lịch điều xe theo ngày/tuần.
+  - Chặn trùng lịch xe/tài xế trước khi lưu.
+3. **Owner KPI bản tối thiểu**
+  - Doanh thu, chi phí, lợi nhuận theo ngày/tuần/tháng.
+  - Top tuyến lãi/lỗ, top khách hàng theo biên lợi nhuận.
+4. **SaaS Admin tối thiểu**
+  - Tenant status: `trial/active/suspended`.
+  - Quản lý `User Account` theo tenant trong app (không mở sheet).
+
+#### P1 (31–60 ngày) — Tăng năng suất vận hành
+
+1. **Tự động cảnh báo vận hành**
+  - Cảnh báo trễ chuyến, chi phí vượt ngưỡng, bảo trì quá hạn.
+2. **Financial Lock nâng cao**
+  - Khoá sổ theo kỳ + bắt buộc lý do override.
+3. **Báo cáo quản trị nâng cao cho Giám đốc**
+  - Biên lợi nhuận theo xe/tài xế/tuyến.
+  - Cost per km và tỷ lệ lấp đầy tải (nếu có dữ liệu tải trọng).
+
+#### P2 (61–90 ngày) — Khác biệt cạnh tranh
+
+1. **Tenant Branding/Profile riêng**
+  - App name, màu thương hiệu, logo theo tenant-config.
+2. **Billing & Plan Limits**
+  - Giới hạn theo gói: số xe, số user, số chuyến/tháng.
+3. **Service Quality & Compliance**
+  - Audit trail đầy đủ (ai/sửa gì/khi nào/tenant nào), xuất báo cáo kiểm toán.
+
+### 3) Checklist theo vai trò (Definition of Done)
+
+#### Tài xế
+- [ ] Nhìn thấy chỉ chuyến được giao cho mình.
+- [ ] Cập nhật trạng thái chuyến bằng tối đa 3 thao tác.
+- [ ] Upload chứng từ/POD ngay trên điện thoại.
+- [ ] Không thấy menu không liên quan (giảm nhiễu UX).
+
+#### Quản lý xe / Điều phối
+- [ ] Tạo lịch điều xe nhanh, không trùng tài nguyên.
+- [ ] Theo dõi trạng thái đội xe theo thời gian thực.
+- [ ] Nhận cảnh báo khi chuyến có rủi ro trễ hoặc thiếu tài nguyên.
+
+#### Giám đốc / Chủ doanh nghiệp
+- [ ] Dashboard trả lời được 3 câu hỏi trong 30 giây:
+  1) Hôm nay lãi/lỗ bao nhiêu?
+  2) Tuyến nào đang lỗ?
+  3) Khách hàng nào hiệu quả nhất?
+- [ ] Có cảnh báo đỏ khi chi phí vượt ngưỡng hoặc giảm biên lợi nhuận.
+
+#### SaaS Admin
+- [ ] Tạo tenant mới < 10 phút (config + account + quota).
+- [ ] Khoá/mở tenant, khoá/mở account theo tenant trực tiếp trong app.
+- [ ] Xem health theo tenant và nhật ký audit.
+
+### 4) USP cần chốt (để bán được)
+
+**USP đề xuất:**
+> Nền tảng vận tải đa tenant tiếng Việt giúp chủ doanh nghiệp kiểm soát lợi nhuận theo chuyến theo thời gian thực, triển khai nhanh trong 1 ngày, không cần ERP phức tạp.
+
+3 trụ USP cụ thể:
+1. **Profit-first Operations:** thấy lãi/lỗ theo chuyến/tuyến tức thì, không chờ tổng hợp thủ công.
+2. **Persona UX:** mỗi đối tượng (Tài xế/Điều phối/Giám đốc) có màn hình đúng việc cần làm.
+3. **SaaS Control at Scale:** admin quản lý tenant/account/plan ngay trong app, không phụ thuộc mở sheet.
+
+### 5) KPI thành công sau 90 ngày
+
+```
+KPI vận hành
+ - Giảm 30% thời gian điều phối chuyến
+ - Giảm 50% lỗi trùng xe/tài xế
+
+KPI tài chính
+ - 100% chuyến có doanh thu + chi phí chuẩn trước khi đóng
+ - Cảnh báo vượt ngưỡng chi phí được xử lý trong <24h
+
+KPI SaaS
+ - Onboard tenant mới <1 ngày
+ - 0 sự cố rò dữ liệu chéo tenant
+```
+
+

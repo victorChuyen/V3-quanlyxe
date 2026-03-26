@@ -148,7 +148,7 @@ export const googleSheetsService = {
 
     async delete(resource: string, keyValue: string, keyColumn?: string): Promise<boolean> {
         return this.submit({
-            type: 'del',
+            type: 'delete',
             resource,
             keyValue,
             ...(keyColumn ? { keyColumn } : {}),

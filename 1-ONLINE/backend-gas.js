@@ -24,6 +24,7 @@ var MVP_MAP = {
 
 var RESOURCE_MAP = {
 	tenants: { sheet: 'Tenants', keyColumn: 'tenant_id', tier: 'bridge', requiresTenant: false },
+	useraccounts: { sheet: 'User Account', keyColumn: 'user_id', tier: 'bridge', requiresTenant: true },
 	featureflags: { sheet: 'FeatureFlags', keyColumn: 'flag_key', tier: 'bridge', requiresTenant: false },
 	planlimits: { sheet: 'PlanLimits', keyColumn: 'plan_code', tier: 'bridge', requiresTenant: false },
 	auditlog: { sheet: 'AuditLog', keyColumn: 'record_id', tier: 'bridge', requiresTenant: false },
@@ -126,9 +127,9 @@ function doGet(e) {
 		}
 
 		if (action === 'list') {
-			return jsonOutput(handleList(params, context));
+			return jsonOutput(handleList(params, context, auth));
 		}
-		return jsonOutput(handleGet(params, context));
+		return jsonOutput(handleGet(params, context, auth));
 	} catch (error) {
 		return jsonOutput(errorResult(error.message || 'Unexpected error in doGet'));
 	}
@@ -256,8 +257,9 @@ function handleSetSpreadsheetId(payload) {
 	return okResult({ message: 'SPREADSHEET_ID updated', spreadsheetId: spreadsheetId });
 }
 
-function handleList(params, context) {
+function handleList(params, context, auth) {
 	var resource = normalizeResource(params.resource);
+	assertReadRole(resource, auth);
 	var cfg = getResourceConfig(resource);
 	requireTenantIfNeeded(cfg, context);
 
@@ -272,8 +274,9 @@ function handleList(params, context) {
 	return rows;
 }
 
-function handleGet(params, context) {
+function handleGet(params, context, auth) {
 	var resource = normalizeResource(params.resource);
+	assertReadRole(resource, auth);
 	var cfg = getResourceConfig(resource);
 	requireTenantIfNeeded(cfg, context);
 
@@ -299,6 +302,7 @@ function handleGet(params, context) {
 
 function handleUpsert(payload, context, auth) {
 	var resource = normalizeResource(payload.resource);
+	assertUserAccountsWriteRole(resource, auth);
 	var cfg = getResourceConfig(resource);
 	requireTenantIfNeeded(cfg, context);
 
@@ -376,6 +380,7 @@ function handleUpsert(payload, context, auth) {
 
 function handleDelete(payload, context, auth) {
 	var resource = normalizeResource(payload.resource);
+	assertUserAccountsWriteRole(resource, auth);
 	var cfg = getResourceConfig(resource);
 	requireTenantIfNeeded(cfg, context);
 
@@ -606,16 +611,22 @@ function resolveTenantContext(input, allowRootFallback) {
 }
 
 function resolveRoleContext(token, context) {
-	var map = parseApiKeys();
-	var raw = map[token || ''];
-	if (!raw) {
+	var tokenValue = String(token || '').trim();
+	if (!tokenValue) {
 		return { ok: true, role: 'public', scope: context.tenantId, subject: 'anonymous' };
 	}
 
-	var role = raw.role;
-	if (role === 'admin') role = 'admin_global';
-	if (role === 'editor') role = 'editor_tenant';
-	if (role === 'user') role = 'user_tenant';
+	var map = parseApiKeys();
+	var raw = map[tokenValue];
+	if (!raw) {
+		var userAccountAuth = resolveUserAccountAuth(tokenValue, context);
+		if (!userAccountAuth.ok) {
+			return userAccountAuth;
+		}
+		return userAccountAuth;
+	}
+
+	var role = normalizeRole(raw.role);
 
 	var scope = raw.scope || context.tenantId;
 	if ((role === 'admin_tenant' || role === 'editor_tenant' || role === 'user_tenant') && String(scope) !== String(context.tenantId)) {
@@ -629,6 +640,20 @@ function assertWriteRole(action, auth) {
 	var allowed = MUTATION_ROLES[action] || [];
 	if (allowed.indexOf(auth.role) < 0) {
 		throw new Error('Forbidden action for role: ' + auth.role + ' on ' + action);
+	}
+}
+
+function assertReadRole(resource, auth) {
+	if (resource !== 'useraccounts') return;
+	if (auth.role !== 'admin_global' && auth.role !== 'admin_tenant') {
+		throw new Error('Forbidden resource for role: ' + auth.role + ' on ' + resource);
+	}
+}
+
+function assertUserAccountsWriteRole(resource, auth) {
+	if (resource !== 'useraccounts') return;
+	if (auth.role !== 'admin_global' && auth.role !== 'admin_tenant') {
+		throw new Error('Forbidden mutation for role: ' + auth.role + ' on ' + resource);
 	}
 }
 
@@ -817,6 +842,48 @@ function parseApiKeys() {
 		};
 	});
 	return map;
+}
+
+function resolveUserAccountAuth(token, context) {
+	var cfg = getResourceConfig('useraccounts');
+	var sheet = getSheetForResource(cfg, context);
+	if (!sheet) {
+		return { ok: false, code: 'unauthorized_token', error: 'Invalid token' };
+	}
+
+	var rows = applyTenantFilter(sheetToObjects(sheet), cfg, context);
+	for (var i = 0; i < rows.length; i++) {
+		var row = rows[i];
+		var candidateToken = asString(row.api_token || row.token || row.access_token);
+		if (!candidateToken || candidateToken !== token) {
+			continue;
+		}
+
+		var status = asString(row.status || 'active').toLowerCase();
+		if (status && status !== 'active') {
+			return { ok: false, code: 'account_inactive', error: 'User account is inactive' };
+		}
+
+		var role = normalizeRole(asString(row.role || 'user_tenant'));
+		var scope = asString(row.tenant_id || context.tenantId);
+		if ((role === 'admin_tenant' || role === 'editor_tenant' || role === 'user_tenant') && scope !== String(context.tenantId)) {
+			return { ok: false, code: 'tenant_scope_violation', error: 'User account tenant scope mismatch' };
+		}
+
+		var subject = asString(row.user_id || row.email || row.display_name || 'tenant_user');
+		return { ok: true, role: role, scope: scope, subject: subject };
+	}
+
+	return { ok: false, code: 'unauthorized_token', error: 'Invalid token' };
+}
+
+function normalizeRole(rawRole) {
+	var role = String(rawRole || '').trim();
+	if (!role) return 'user_tenant';
+	if (role === 'admin') return 'admin_global';
+	if (role === 'editor') return 'editor_tenant';
+	if (role === 'user') return 'user_tenant';
+	return role;
 }
 
 function parsePostPayload(e) {
@@ -1026,6 +1093,11 @@ function setupTransportCustom() {
 	ensureSheetWithHeaders_(ss, 'Tenants', [
 		'tenant_id', 'domain', 'app_name', 'primary_color', 'support_email', 'status', 'spreadsheet_id', 'feature_flags_json', 'plan_code'
 	]);
+	ensureSheetWithSeed_(ss, 'User Account', ['tenant_id', 'user_id', 'email', 'display_name', 'role', 'status', 'api_token', 'created_at', 'updated_at'], [
+		[tenantId, 'admin-' + tenantId, 'admin@' + SETUP_CONFIG.TENANT_DOMAIN, 'Tenant Admin', 'admin_tenant', 'active', 'REPLACE_ADMIN_TENANT_TOKEN', now, now],
+		[tenantId, 'editor-' + tenantId, 'editor@' + SETUP_CONFIG.TENANT_DOMAIN, 'Tenant Editor', 'editor_tenant', 'active', 'REPLACE_EDITOR_TENANT_TOKEN', now, now],
+		[tenantId, 'user-' + tenantId, 'user@' + SETUP_CONFIG.TENANT_DOMAIN, 'Tenant User', 'user_tenant', 'active', 'REPLACE_USER_TENANT_TOKEN', now, now]
+	]);
 	ensureSheetWithSeed_(ss, 'FeatureFlags', ['flag_key', 'flag_value', 'description'], [
 		['trip_close_guard_ratio', '1.2', 'Khoá đóng chuyến nếu chi phí > 120% doanh thu'],
 		['enable_maintenance_alert', 'true', 'Bật cảnh báo bảo trì']
@@ -1080,6 +1152,7 @@ function setupTransportCustom() {
 	ensureTenantColumnAndBackfill_(ss, 'Chuyen Van Chuyen', tenantId);
 	ensureTenantColumnAndBackfill_(ss, 'Chi Phi', tenantId);
 	ensureTenantColumnAndBackfill_(ss, 'Bao Tri', tenantId);
+	ensureTenantColumnAndBackfill_(ss, 'User Account', tenantId);
 
 	upsertTenantRow_(ss, {
 		tenant_id: SETUP_CONFIG.TENANT_ID,
@@ -1100,8 +1173,8 @@ function setupTransportCustom() {
 		message: 'Setup hoàn tất - Tối ưu Việt Nam Only',
 		spreadsheetId: spreadsheetId,
 		tenantId: SETUP_CONFIG.TENANT_ID,
-		createdSheets: ['Tenants', 'FeatureFlags', 'PlanLimits', 'AuditLog', 'Danh Muc Xe', 'Tai Xe', 'Khach Hang', 'Tuyen Duong', 'Chuyen Van Chuyen', 'Chi Phi', 'Bao Tri'],
-		totalSheets: 11,
+		createdSheets: ['Tenants', 'User Account', 'FeatureFlags', 'PlanLimits', 'AuditLog', 'Danh Muc Xe', 'Tai Xe', 'Khach Hang', 'Tuyen Duong', 'Chuyen Van Chuyen', 'Chi Phi', 'Bao Tri'],
+		totalSheets: 12,
 		env: envText
 	});
 }
